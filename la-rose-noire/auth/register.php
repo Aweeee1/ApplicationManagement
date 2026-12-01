@@ -2,7 +2,7 @@
 require __DIR__ . '/session.php';
 if (!empty($_SESSION['user'])) redirect(url('pages/dashboard.php'));
 $pdo = db();
-$first = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() === 0;   // the very first account becomes the administrator
+$first = (int)$pdo->query('SELECT COUNT(*) FROM dbo.apptrack_users')->fetchColumn() === 0;   // the very first account becomes the administrator
 $closed = !SIGNUP_OPEN && !$first;
 $needKey = $first && SETUP_KEY !== '';
 $errors = [];
@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$closed) {
         throttle_hit('signup-ip', $ip);
         // An email address can only ever be used for one account (pending requests count too).
         $taken = 'This email address has already been used. Each email can only be used for one account, so please use a different one, or sign in if it is yours.';
-        $st = $pdo->prepare('SELECT id FROM users WHERE email = ?');
+        $st = $pdo->prepare('SELECT id FROM dbo.apptrack_users WHERE email = ?');
         $st->execute([$email]);
         if ($st->fetch()) {
             $errors[] = $taken;
@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$closed) {
             $role = $first ? 'admin' : 'staff';
             $status = $first ? 'active' : 'pending';           // everyone after the first must be approved by an administrator
             try {
-                $pdo->prepare('INSERT INTO users (name, last_name, first_name, middle_initial, contact_number, email, password_hash, role, status) VALUES (?,?,?,?,?,?,?,?,?)')
+                $pdo->prepare('INSERT INTO dbo.apptrack_users (name, last_name, first_name, middle_initial, contact_number, email, password_hash, role, status) VALUES (?,?,?,?,?,?,?,?,?)')
                     ->execute([$name, $lastName, $firstName, $mi !== '' ? $mi : null, $contact, $email, $hash, $role, $status]);
                 audit('Register', "New $role account ($status): $email", ['id' => (int)$pdo->lastInsertId(), 'name' => $name]);
                 flash('success', $first ? 'Your administrator account is ready. You can sign in now.'

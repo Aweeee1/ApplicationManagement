@@ -1,182 +1,145 @@
 <?php
+// Administrator notifications: new applications and applicant updates.
+// (The notify_admins() function that creates them lives in services/notifications.php.)
 require __DIR__ . '/../auth/session.php';
-
 require_admin();
 
 $pdo = db();
+$uid = (int)$_SESSION['user']['id'];
+$show = ($_GET['show'] ?? '') === 'unread' ? 'unread' : 'all';
+$self = url('pages/notifications.php');
 
-$userId = (int)$_SESSION['user']['id'];
-
-// Handle notification actions.
+// ---- Mark as read (POST, then redirect back so a refresh does not repeat it) ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
     if (!csrf_ok()) {
-
-        flash(
-            'danger',
-            'Your session expired. Please try again.'
-        );
-
-        redirect(url('pages/notifications.php'));
-
+        flash('danger', 'Your session expired. Please try again.');
+        redirect($self);
     }
 
-    $action = $_POST['action'] ?? '';
-
-    // Mark one notification as read.
-    if ($action === 'mark_read') {
-
-        $id = (int)($_POST['notification_id'] ?? 0);
-
-        $stmt = $pdo->prepare("
-            UPDATE notifications
-
-            SET
-                is_read = 1,
-                read_at = NOW()
-
-            WHERE id = ?
-            AND user_id = ?
-        ");
-
-        $stmt->execute([$id, $userId]);
-
-        $applicationId = (int)($_POST['application_id'] ?? 0);
-
-        // Open the corresponding application.
-        if ($applicationId > 0) {
-
-            redirect(
-                url('pages/applications.php?open=' . $applicationId)
-            );
-
-        }
-
-        redirect(url('pages/notifications.php'));
-
+    if (($_POST['do'] ?? '') === 'read_all') {
+        $pdo->prepare('UPDATE dbo.apptrack_notifications SET is_read = 1, read_at = GETDATE() WHERE user_id = ? AND is_read = 0')
+            ->execute([$uid]);
+        flash('success', 'All notifications marked as read.');
+    } elseif (($_POST['do'] ?? '') === 'read_one') {
+        $pdo->prepare('UPDATE dbo.apptrack_notifications SET is_read = 1, read_at = GETDATE() WHERE id = ? AND user_id = ? AND is_read = 0')
+            ->execute([(int)($_POST['id'] ?? 0), $uid]);
     }
-
-    // Mark all notifications as read.
-    if ($action === 'mark_all') {
-
-        $stmt = $pdo->prepare("
-            UPDATE notifications
-
-            SET
-                is_read = 1,
-                read_at = NOW()
-
-            WHERE user_id = ?
-            AND is_read = 0
-        ");
-
-        $stmt->execute([$userId]);
-
-        flash(
-            'success',
-            'All notifications have been marked as read.'
-        );
-
-        redirect(url('pages/notifications.php'));
-
-    }
-
+    redirect($self . ($show === 'unread' ? '?show=unread' : ''));
 }
 
-// Retrieve administrator notifications.
-$stmt = $pdo->prepare("
-    SELECT
-        n.*,
-        a.applicant_name,
-        a.position
+// ---- Counts and the current page of notifications ----
+$cnt = $pdo->prepare('SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END), 0) AS unread FROM dbo.apptrack_notifications WHERE user_id = ?');
+$cnt->execute([$uid]);
+$counts = $cnt->fetch();
+$totalAll = (int)$counts['total'];
+$unread = (int)$counts['unread'];
+$total = $show === 'unread' ? $unread : $totalAll;
 
-    FROM notifications n
+$per = 15;
+$pages = max(1, (int)ceil($total / $per));
+$p = min(max(1, (int)($_GET['p'] ?? 1)), $pages);
 
-    LEFT JOIN applications a
-        ON a.id = n.application_id
+$st = $pdo->prepare('SELECT n.id, n.application_id, n.type, n.title, n.message, n.is_read, n.created_at, a.applicant_name
+                     FROM dbo.apptrack_notifications n
+                     LEFT JOIN dbo.apptrack_applications a ON a.id = n.application_id
+                     WHERE n.user_id = ?' . ($show === 'unread' ? ' AND n.is_read = 0' : '') . '
+                     ORDER BY n.id DESC OFFSET ' . (($p - 1) * $per) . ' ROWS FETCH NEXT ' . $per . ' ROWS ONLY');
+$st->execute([$uid]);
+$items = $st->fetchAll();
 
-    WHERE n.user_id = ?
+$qs = fn(int $n) => url('pages/notifications.php?' . http_build_query(['show' => $show === 'unread' ? 'unread' : null, 'p' => $n]));
+$icon = fn(string $t) => $t === 'applicant_updated' ? 'pencil-square' : 'person-plus';
+$tag = fn(string $t) => $t === 'applicant_updated' ? 'Updated' : 'New';
 
-    ORDER BY
-        n.created_at DESC,
-        n.id DESC
-
-    LIMIT 200
-");
-
-$stmt->execute([$userId]);
-
-$notifications = $stmt->fetchAll();
-
-// Calculate unread notifications.
-$unread = 0;
-
-foreach ($notifications as $notification) {
-
-    if (!(int)$notification['is_read']) {
-        $unread++;
-    }
-
-}
+// "5 minutes ago", "3 hours ago", or a date for anything older than a week.
+$when = function ($ts): string {
+    $t = strtotime((string)$ts);
+    if (!$t) return '';
+    $s = max(0, time() - $t);
+    if ($s < 60) return 'just now';
+    if ($s < 3600) { $m = intdiv($s, 60); return $m . ($m === 1 ? ' minute ago' : ' minutes ago'); }
+    if ($s < 86400) { $h = intdiv($s, 3600); return $h . ($h === 1 ? ' hour ago' : ' hours ago'); }
+    if ($s < 604800) { $d = intdiv($s, 86400); return $d . ($d === 1 ? ' day ago' : ' days ago'); }
+    return date('j M Y, g:i a', $t);
+};
 
 $title = 'Notifications';
 $bodyClass = 'admin-page';
-$newApps = 0;
-foreach ($notifications as $nn) if ($nn['type'] === 'new_application') $newApps++;
-$updates = count($notifications) - $newApps;
-
 include __DIR__ . '/../components/header.php';
-
 ?>
 <link rel="stylesheet" href="<?= url('styles/admin.css') ?>?v=<?= (int)@filemtime(__DIR__ . '/../styles/admin.css') ?>">
 <div class="dash">
 
 <header class="hero-card slim anim-up">
   <i class="bi bi-flower2 hero-flower" aria-hidden="true"></i>
-  <div class="hero-text"><span class="hero-date">Administration</span><h1>Notifications</h1><p>Stay updated on new applications and changes submitted by applicants.</p></div>
+  <div class="hero-text">
+    <span class="hero-date">Administration</span>
+    <h1>Notifications</h1>
+    <p><?= $unread ?> unread &middot; <?= $totalAll ?> in total</p>
+  </div>
   <?php if ($unread > 0): ?>
-  <div class="hero-actions"><form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="mark_all"><button type="submit" class="btn btn-outline-primary"><i class="bi bi-check2-all"></i> Mark all as read</button></form></div>
+  <form method="post" class="ms-auto position-relative">
+    <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+    <input type="hidden" name="do" value="read_all">
+    <button class="btn btn-primary dash-btn" type="submit"><i class="bi bi-check2-all"></i> Mark all as read</button>
+  </form>
   <?php endif; ?>
 </header>
 
-<section class="kpi-strip" style="--tiles:4" aria-label="Summary">
-  <div class="kpi static anim-up" style="--i:0"><span class="kpi-ico"><i class="bi bi-bell"></i></span><span class="kpi-num"><?= count($notifications) ?></span><span class="kpi-label">Recent notifications</span></div>
-  <div class="kpi static st-rejected anim-up" style="--i:1"><span class="kpi-ico"><i class="bi bi-envelope-exclamation"></i></span><span class="kpi-num"><?= $unread ?></span><span class="kpi-label">Unread</span></div>
-  <div class="kpi static st-approved anim-up" style="--i:2"><span class="kpi-ico"><i class="bi bi-person-plus"></i></span><span class="kpi-num"><?= $newApps ?></span><span class="kpi-label">New applications</span></div>
-  <div class="kpi static st-reviewing anim-up" style="--i:3"><span class="kpi-ico"><i class="bi bi-person-lines-fill"></i></span><span class="kpi-num"><?= $updates ?></span><span class="kpi-label">Applicant updates</span></div>
-</section>
+<div class="toolbar anim-up" style="--i:1">
+  <div class="btn-group" role="group" aria-label="Filter notifications">
+    <a class="btn btn-outline-primary <?= $show === 'all' ? 'active' : '' ?>" href="<?= e($self) ?>">All</a>
+    <a class="btn btn-outline-primary <?= $show === 'unread' ? 'active' : '' ?>" href="<?= e($self . '?show=unread') ?>">Unread<?= $unread ? ' (' . $unread . ')' : '' ?></a>
+  </div>
+</div>
 
-<section class="panel anim-up" style="--i:4">
-  <div class="panel-head"><h2>Inbox</h2><span class="panel-hint">Latest 200 notifications</span></div>
+<section class="panel anim-up" style="--i:2">
   <div class="rows flow">
-    <?php foreach ($notifications as $nt):
-        $isUnread = !(int)$nt['is_read'];
-        $isNew = $nt['type'] === 'new_application';
-    ?>
-      <div class="row-item notif <?= $isUnread ? 'unread' : '' ?>">
-        <span class="av <?= $isNew ? 'st-approved' : 'st-reviewing' ?>"><i class="bi bi-<?= $isNew ? 'person-plus' : 'person-lines-fill' ?>" aria-hidden="true"></i></span>
-        <div class="notif-body">
-          <div class="notif-head"><strong><?= e($nt['title']) ?></strong>
-            <span class="badge <?= $isNew ? 'text-bg-success' : 'text-bg-primary' ?>"><?= $isNew ? 'New application' : 'Application updated' ?></span>
-            <span class="badge <?= $isUnread ? 'text-bg-danger' : 'text-bg-secondary' ?>"><?= $isUnread ? 'Unread' : 'Read' ?></span></div>
-          <p class="notif-msg"><?= e($nt['message']) ?></p>
-          <div class="notif-meta">
-            <?php if (!empty($nt['applicant_name'])): ?><span><i class="bi bi-person"></i> <?= e($nt['applicant_name']) ?></span><span><i class="bi bi-briefcase"></i> <?= e($nt['position']) ?></span><?php endif; ?>
-            <span><i class="bi bi-clock"></i> <?= e(date('F j, Y \a\t g:i A', strtotime($nt['created_at']))) ?></span>
-          </div>
+  <?php foreach ($items as $n): $isNew = !(int)$n['is_read']; ?>
+    <div class="row-item notif <?= $isNew ? 'unread' : '' ?>">
+      <span class="av act" aria-hidden="true"><i class="bi bi-<?= $icon($n['type']) ?>"></i></span>
+      <div class="notif-body">
+        <div class="notif-head">
+          <strong><?= e($n['title']) ?></strong>
+          <span class="badge text-bg-<?= $n['type'] === 'applicant_updated' ? 'info' : 'success' ?>"><?= $tag($n['type']) ?></span>
+          <?php if ($isNew): ?><span class="badge text-bg-warning">Unread</span><?php endif; ?>
         </div>
-        <div class="notif-side">
-          <?php if (!empty($nt['application_id'])): ?>
-            <form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="mark_read"><input type="hidden" name="notification_id" value="<?= (int)$nt['id'] ?>"><input type="hidden" name="application_id" value="<?= (int)$nt['application_id'] ?>"><button type="submit" class="btn btn-sm btn-outline-primary">View application <i class="bi bi-arrow-right"></i></button></form>
-          <?php elseif ($isUnread): ?>
-            <form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="mark_read"><input type="hidden" name="notification_id" value="<?= (int)$nt['id'] ?>"><button type="submit" class="btn btn-sm btn-outline-secondary">Mark read</button></form>
+        <p class="notif-msg"><?= e($n['message']) ?></p>
+        <div class="notif-meta">
+          <span><i class="bi bi-clock" aria-hidden="true"></i> <?= e($when($n['created_at'])) ?></span>
+          <?php if (!empty($n['applicant_name'])): ?>
+          <a href="<?= e(url('pages/applications.php?q=' . urlencode($n['applicant_name']))) ?>"><i class="bi bi-journal-text" aria-hidden="true"></i> View application</a>
           <?php endif; ?>
         </div>
       </div>
-    <?php endforeach; ?>
-    <?php if (empty($notifications)): ?><div class="empty-state"><i class="bi bi-bell-slash"></i><h2>No notifications yet</h2><p>New applications and applicant updates will appear here.</p></div><?php endif; ?>
+      <?php if ($isNew): ?>
+      <form method="post" class="notif-side">
+        <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+        <input type="hidden" name="do" value="read_one">
+        <input type="hidden" name="id" value="<?= (int)$n['id'] ?>">
+        <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-check2"></i> Mark read</button>
+      </form>
+      <?php endif; ?>
+    </div>
+  <?php endforeach; ?>
+
+  <?php if (!$items): ?>
+    <div class="empty-state">
+      <i class="bi bi-bell" aria-hidden="true"></i>
+      <h2><?= $show === 'unread' ? 'You are all caught up' : 'No notifications yet' ?></h2>
+      <p><?= $show === 'unread' ? 'There is nothing unread.' : 'You will see new applications and applicant updates here.' ?></p>
+    </div>
+  <?php endif; ?>
   </div>
 </section>
+
+<?php if ($pages > 1): ?>
+<nav aria-label="Pages"><ul class="pagination justify-content-center flex-wrap mb-0">
+  <li class="page-item <?= $p <= 1 ? 'disabled' : '' ?>"><a class="page-link" href="<?= e($qs($p - 1)) ?>"><i class="bi bi-chevron-left"></i> Previous</a></li>
+  <li class="page-item disabled"><span class="page-link">Page <?= $p ?> of <?= $pages ?></span></li>
+  <li class="page-item <?= $p >= $pages ? 'disabled' : '' ?>"><a class="page-link" href="<?= e($qs($p + 1)) ?>">Next <i class="bi bi-chevron-right"></i></a></li>
+</ul></nav>
+<?php endif; ?>
 
 </div>
 <?php include __DIR__ . '/../components/footer.php'; ?>

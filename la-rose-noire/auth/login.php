@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         audit('Blocked login', "Too many attempts: $email", ['id' => null, 'name' => 'Guest']);
         $error = 'Too many wrong attempts. For your safety, sign-in is paused. Please try again in ' . wait_text($locked) . '.';
     } else {
-        $st = db()->prepare('SELECT * FROM users WHERE email = ?');
+        $st = db()->prepare('SELECT * FROM dbo.apptrack_users WHERE email = ?');
         $st->execute([$email]);
         $u = $st->fetch();
         // Always run one password check, even for unknown emails, so response time does not reveal which emails exist.
@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'This account is turned off. Please contact an administrator.';
         } elseif ($ok) {
             if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT, ['cost' => 12]))
-                db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([hash_pw($_POST['password']), $u['id']]);
+                db()->prepare('UPDATE dbo.apptrack_users SET password_hash = ? WHERE id = ?')->execute([hash_pw($_POST['password']), $u['id']]);
             throttle_clear('login-email', $email);
             session_regenerate_id(true);               // new session id after sign-in (stops session fixation)
             unset($_SESSION['csrf']);                  // fresh form token for the new session

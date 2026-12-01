@@ -5,7 +5,7 @@ $user = $_SESSION['user'] ?? null;
 $myAvatar = null;
 if ($user) {
     try {
-        $avStmt = db()->prepare('SELECT avatar FROM users WHERE id = ?');
+        $avStmt = db()->prepare('SELECT avatar FROM dbo.apptrack_users WHERE id = ?');
         $avStmt->execute([$user['id']]);
         $myAvatar = $avStmt->fetchColumn() ?: null;
     } catch (Throwable $e) { $myAvatar = null; }
@@ -19,6 +19,21 @@ $prefs = $user
     : null;
 
 $unreadNotifications = 0;
+$notifItems = [];
+
+// "5 minutes ago", "3 hours ago", or a date for anything older than a week.
+if (!function_exists('notif_when')) {
+    function notif_when($ts): string {
+        $t = strtotime((string)$ts);
+        if (!$t) return '';
+        $s = max(0, time() - $t);
+        if ($s < 60) return 'just now';
+        if ($s < 3600) { $m = intdiv($s, 60); return $m . ($m === 1 ? ' minute ago' : ' minutes ago'); }
+        if ($s < 86400) { $h = intdiv($s, 3600); return $h . ($h === 1 ? ' hour ago' : ' hours ago'); }
+        if ($s < 604800) { $d = intdiv($s, 86400); return $d . ($d === 1 ? ' day ago' : ' days ago'); }
+        return date('j M Y', $t);
+    }
+}
 
 if ($user) {
 
@@ -32,7 +47,7 @@ if ($user) {
         // Count unread notifications for this administrator.
         $countStmt = db()->prepare("
             SELECT COUNT(*)
-            FROM notifications
+            FROM dbo.apptrack_notifications
             WHERE user_id = ?
             AND is_read = 0
         ");
@@ -41,7 +56,19 @@ if ($user) {
 
         $unreadNotifications = (int)$countStmt->fetchColumn();
 
-        $nav['pages/notifications.php'] = ['Notifications', 'bell'];
+        // The latest notifications, shown in the bell dropdown.
+        try {
+            $listStmt = db()->prepare("
+                SELECT TOP 20 n.id, n.application_id, n.type, n.title, n.message, n.is_read, n.created_at, a.applicant_name
+                FROM dbo.apptrack_notifications n
+                LEFT JOIN dbo.apptrack_applications a ON a.id = n.application_id
+                WHERE n.user_id = ?
+                ORDER BY n.id DESC
+            ");
+            $listStmt->execute([$user['id']]);
+            $notifItems = $listStmt->fetchAll();
+        } catch (Throwable $e) { $notifItems = []; }
+
         $nav['pages/users.php'] = ['Users', 'people'];
         $nav['pages/audit-logs.php'] = ['Audit logs', 'clipboard-data'];
 
@@ -165,6 +192,88 @@ font-size:<?= e($prefs['size']) ?>%"
 
             <?php if ($user): ?>
 
+                <?php if (is_admin()): ?>
+
+                    <div class="dropdown bell">
+
+                        <button
+                            type="button"
+                            class="bell-btn"
+                            id="bellBtn"
+                            data-bs-toggle="dropdown"
+                            data-bs-auto-close="outside"
+                            aria-expanded="false"
+                            aria-haspopup="true"
+                            aria-label="Notifications<?= $unreadNotifications > 0 ? ', ' . $unreadNotifications . ' unread' : '' ?>">
+
+                            <i class="bi bi-bell<?= $unreadNotifications > 0 ? '-fill' : '' ?>" aria-hidden="true"></i>
+
+                            <span class="bell-badge" aria-hidden="true" <?= $unreadNotifications > 0 ? '' : 'hidden' ?>><?= $unreadNotifications > 99 ? '99+' : $unreadNotifications ?></span>
+
+                        </button>
+
+                        <div class="dropdown-menu dropdown-menu-end bell-menu" aria-labelledby="bellBtn">
+
+                            <div class="bell-top">
+                                <strong>Notifications</strong>
+                                <button type="button" class="bell-readall" <?= $unreadNotifications > 0 ? '' : 'hidden' ?>>
+                                    <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all as read
+                                </button>
+                            </div>
+
+                            <div class="bell-list">
+
+                                <?php foreach ($notifItems as $n):
+
+                                    $isNew = !(int)$n['is_read'];
+
+                                    $href = !empty($n['applicant_name'])
+                                        ? url('pages/applications.php?q=' . urlencode($n['applicant_name']))
+                                        : url('pages/applications.php');
+
+                                ?>
+
+                                    <div class="bell-item <?= $isNew ? 'unread' : '' ?>" data-id="<?= (int)$n['id'] ?>">
+
+                                        <a class="bell-link" href="<?= e($href) ?>">
+
+                                            <span class="bell-ico" aria-hidden="true">
+                                                <i class="bi bi-<?= $n['type'] === 'applicant_updated' ? 'pencil-square' : 'person-plus' ?>"></i>
+                                            </span>
+
+                                            <span class="bell-text">
+                                                <strong><?= e($n['title']) ?></strong>
+                                                <span class="bell-msg"><?= e($n['message']) ?></span>
+                                                <small><?= e(notif_when($n['created_at'])) ?></small>
+                                            </span>
+
+                                        </a>
+
+                                        <button type="button" class="bell-mark" title="Mark as read" aria-label="Mark as read" <?= $isNew ? '' : 'hidden' ?>>
+                                            <i class="bi bi-check2" aria-hidden="true"></i>
+                                        </button>
+
+                                    </div>
+
+                                <?php endforeach; ?>
+
+                            </div>
+
+                            <div class="bell-empty" <?= $notifItems ? 'hidden' : '' ?>>
+                                <i class="bi bi-bell" aria-hidden="true"></i>
+                                <span>No notifications yet</span>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                <?php endif; ?>
+
+                    </a>
+
+                <?php endif; ?>
+
                 <div class="dropdown acct">
 
                     <button
@@ -281,21 +390,6 @@ font-size:<?= e($prefs['size']) ?>%"
                             <i class="bi bi-<?= $ic ?>"></i>
 
                             <?= $l ?>
-
-                            <?php if (
-                                $f === 'pages/notifications.php' &&
-                                $unreadNotifications > 0
-                            ): ?>
-
-                                <span class="badge rounded-pill text-bg-danger ms-1">
-
-                                    <?= $unreadNotifications > 99
-                                        ? '99+'
-                                        : $unreadNotifications ?>
-
-                                </span>
-
-                            <?php endif; ?>
 
                         </a>
 

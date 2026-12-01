@@ -17,6 +17,22 @@ function avatar_delete(?string $name): void {
     if ($p !== '' && is_file($p)) @unlink($p);
 }
 
+// HTML for a person's picture: their photo when they have one, otherwise a round badge with their initials.
+// $u needs 'id', 'name' and 'avatar' (the stored file name or null). $size is the width/height in pixels.
+function avatar_html(array $u, int $size = 36): string {
+    $size = max(16, min(400, $size));
+    $file = $u['avatar'] ?? null;
+    if ($file && avatar_path((string)$file) !== '') {
+        // ?v=<hash> changes whenever the picture changes, so the browser fetches a new one straight away
+        $src = url('api/avatar.php') . '?id=' . (int)($u['id'] ?? 0) . '&v=' . substr(md5((string)$file), 0, 10);
+        return '<img class="avatar" style="--av:' . $size . 'px" alt="" width="' . $size . '" height="' . $size . '" loading="lazy" src="' . e($src) . '">';
+    }
+    $parts = preg_split('/\s+/u', trim((string)($u['name'] ?? ''))) ?: [];
+    $parts = array_values(array_filter($parts, fn($p) => $p !== ''));
+    $ini = $parts ? mb_strtoupper(mb_substr($parts[0], 0, 1)) . (count($parts) > 1 ? mb_strtoupper(mb_substr(end($parts), 0, 1)) : '') : '?';
+    return '<span class="avatar avatar-initials" style="--av:' . $size . 'px" aria-hidden="true">' . e($ini) . '</span>';
+}
+
 // Checks an uploaded picture, trims it to a square and stores it under a random name.
 // Returns [stored name or null, error message or null].
 function avatar_save(array $f): array {

@@ -358,3 +358,38 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
         min-height: 80vh;
     }
 }
+
+/* Notification bell + dropdown (sits to the left of the profile menu) */
+.bell { position: relative; }
+.bell-btn { position: relative; display: inline-grid; place-items: center; flex: none; width: 2.6rem; height: 2.6rem; padding: 0; font-size: 1.15rem; color: var(--d-text); cursor: pointer;
+  background: var(--d-card); border: 1px solid var(--d-line); border-radius: 50%; transition: border-color .2s, background .2s; }
+.bell-btn:hover, .bell-btn[aria-expanded="true"] { border-color: var(--d-acc); background: color-mix(in srgb, var(--d-acc) 12%, var(--d-card)); }
+.bell-btn:focus-visible { outline: 3px solid var(--d-acc); outline-offset: 2px; }
+.bell-badge { position: absolute; top: -.35rem; right: -.35rem; min-width: 1.3rem; height: 1.3rem; padding: 0 .35rem; font-size: .68rem; font-weight: 800; line-height: 1.3rem; text-align: center;
+  color: #fff; background: #dc3545; border-radius: 999px; box-shadow: 0 0 0 2px var(--d-card); }
+.bell-badge[hidden], .bell-readall[hidden], .bell-mark[hidden], .bell-empty[hidden] { display: none !important; }
+
+.bell-menu { --bs-dropdown-bg: var(--d-card); width: 24rem; max-width: calc(100vw - 1.5rem); padding: 0; margin-top: .6rem !important; overflow: hidden; background: var(--d-card); color: var(--d-text);
+  border: 1px solid var(--d-line); border-radius: 14px; box-shadow: var(--d-shadow, 0 12px 32px rgba(0,0,0,.35)); }
+.bell-menu.show { animation: acctIn .16s ease-out both; }
+.bell-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border-bottom: 1px solid var(--d-line); }
+.bell-top strong { font-size: .78rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--d-acc-text); }
+.bell-readall { padding: 0; font: inherit; font-size: .82rem; font-weight: 600; color: var(--d-acc-text); background: none; border: 0; cursor: pointer; }
+.bell-readall:hover { text-decoration: underline; }
+.bell-list { max-height: min(26rem, 60vh); overflow-y: auto; }
+.bell-item { position: relative; display: flex; align-items: flex-start; gap: .25rem; border-bottom: 1px solid var(--d-line); }
+.bell-item:last-child { border-bottom: 0; }
+.bell-item.unread { background: color-mix(in srgb, var(--d-acc) 9%, transparent); box-shadow: inset 4px 0 0 var(--d-acc); }
+.bell-item:hover { background: color-mix(in srgb, var(--d-acc) 13%, transparent); }
+.bell-link { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: .7rem; padding: .75rem 0 .75rem 1rem; color: var(--d-text); text-decoration: none; }
+.bell-link:hover { color: var(--d-text); }
+.bell-ico { display: grid; place-items: center; flex: none; width: 2.2rem; height: 2.2rem; font-size: 1rem; color: var(--d-acc-text); border-radius: 50%; background: color-mix(in srgb, var(--d-acc) 16%, transparent); }
+.bell-text { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.bell-text strong { font-size: .88rem; line-height: 1.3; }
+.bell-item:not(.unread) .bell-text strong { font-weight: 600; }
+.bell-msg { font-size: .84rem; line-height: 1.35; overflow-wrap: anywhere; }
+.bell-text small { font-size: .76rem; color: var(--d-mute); }
+.bell-mark { flex: none; align-self: center; display: grid; place-items: center; width: 2rem; height: 2rem; margin-right: .6rem; color: var(--d-mute); cursor: pointer; background: none; border: 1px solid var(--d-line); border-radius: 50%; }
+.bell-mark:hover { color: var(--d-text); border-color: var(--d-acc); background: color-mix(in srgb, var(--d-acc) 14%, transparent); }
+.bell-empty { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: 2rem 1rem; color: var(--d-mute); font-size: .9rem; }
+.bell-empty > i { font-size: 2rem; color: var(--d-acc-text); opacity: .6; }

@@ -2,6 +2,12 @@
 // Public endpoint: applicants can update their application using their secret key.
 
 define('IS_API', true);
+set_exception_handler(function (Throwable $e) {   // any database or PHP failure still answers with JSON, and is logged
+    error_log('help endpoint: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    if (!headers_sent()) { http_response_code(500); header('Content-Type: application/json'); }
+    echo json_encode(['ok' => false, 'message' => 'The server had a problem checking your key. Please try again in a moment.']);
+    exit;
+});
 
 require __DIR__ . '/../auth/session.php';
 
@@ -130,7 +136,7 @@ $pdo = db();
 try {
 
     $pdo->prepare("
-        UPDATE applications
+        UPDATE dbo.apptrack_applications
 
         SET
             applicant_name = ?,
@@ -143,7 +149,7 @@ try {
             notes = ?,
             cv_file = ?,
             cv_name = ?,
-            self_updated_at = NOW()
+            self_updated_at = GETDATE()
 
         WHERE id = ?
     ")->execute([

@@ -46,7 +46,7 @@ function security_headers(): void {
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header("Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'nonce-" . nonce() . "'; "
         . "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; "
-        . "img-src 'self' data: blob:; frame-src 'self' blob:; object-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
+        . "img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') header('Strict-Transport-Security: max-age=15552000');
     if (!defined('IS_API')) { header('Cache-Control: no-store'); } // pages with private data are never cached
 }
@@ -74,25 +74,29 @@ function password_problems(string $pw, string $email = '', string $name = ''): a
 
 // ---- Rate limiting (stored in the database so it survives new sessions and cookie clearing) ----
 function throttle_hit(string $kind, string $ident): void {
-    db()->prepare('INSERT INTO login_attempts (kind, ident) VALUES (?, ?)')->execute([$kind, mb_substr($ident, 0, 190)]);
-    if (random_int(1, 50) === 1) db()->exec('DELETE FROM login_attempts WHERE created_at < NOW() - INTERVAL 2 DAY');
+    db()->prepare('INSERT INTO dbo.apptrack_login_attempts (kind, ident) VALUES (?, ?)')->execute([$kind, mb_substr($ident, 0, 190)]);
+    if (random_int(1, 50) === 1) db()->exec('DELETE FROM dbo.apptrack_login_attempts WHERE created_at < DATEADD(DAY, -2, GETDATE())');
 }
 // Seconds until the limit lifts (0 = not limited): $max hits inside the last $minutes minutes.
 function throttle_wait(string $kind, string $ident, int $max, int $minutes): int {
-    $st = db()->prepare('SELECT UNIX_TIMESTAMP(created_at) + ? - UNIX_TIMESTAMP() AS wait_s FROM login_attempts
-                         WHERE kind = ? AND ident = ? AND created_at > NOW() - INTERVAL ? MINUTE
-                         ORDER BY id DESC LIMIT 1 OFFSET ' . max(0, $max - 1));
-    $st->execute([$minutes * 60, $kind, mb_substr($ident, 0, 190), $minutes]);
+    // SQL Server: DATEADD/DATEDIFF replace INTERVAL/UNIX_TIMESTAMP, and OFFSET ... FETCH replaces LIMIT ... OFFSET.
+    // The two numbers are cast to int and written into the SQL (not bound), so DATEADD always gets a real integer.
+    $secs = (int)($minutes * 60);
+    $mins = (int)$minutes;
+    $st = db()->prepare('SELECT DATEDIFF(SECOND, GETDATE(), DATEADD(SECOND, ' . $secs . ', created_at)) AS wait_s FROM dbo.apptrack_login_attempts
+                         WHERE kind = ? AND ident = ? AND created_at > DATEADD(MINUTE, -' . $mins . ', GETDATE())
+                         ORDER BY id DESC OFFSET ' . max(0, (int)$max - 1) . ' ROWS FETCH NEXT 1 ROWS ONLY');
+    $st->execute([$kind, mb_substr($ident, 0, 190)]);
     $r = $st->fetchColumn();
     return $r === false ? 0 : max(1, (int)$r);
 }
 function throttle_count(string $kind, string $ident, int $minutes): int {
-    $st = db()->prepare('SELECT COUNT(*) FROM login_attempts WHERE kind = ? AND ident = ? AND created_at > NOW() - INTERVAL ? MINUTE');
-    $st->execute([$kind, mb_substr($ident, 0, 190), $minutes]);
+    $st = db()->prepare('SELECT COUNT(*) FROM dbo.apptrack_login_attempts WHERE kind = ? AND ident = ? AND created_at > DATEADD(MINUTE, -' . (int)$minutes . ', GETDATE())');
+    $st->execute([$kind, mb_substr($ident, 0, 190)]);
     return (int)$st->fetchColumn();
 }
 function throttle_clear(string $kind, string $ident): void {
-    db()->prepare('DELETE FROM login_attempts WHERE kind = ? AND ident = ?')->execute([$kind, mb_substr($ident, 0, 190)]);
+    db()->prepare('DELETE FROM dbo.apptrack_login_attempts WHERE kind = ? AND ident = ?')->execute([$kind, mb_substr($ident, 0, 190)]);
 }
 function wait_text(int $s): string { return $s >= 90 ? ceil($s / 60) . ' minutes' : $s . ' seconds'; }
 
@@ -103,21 +107,4 @@ function ago(int $days): string {
     if ($days < 7) return "$days days ago";
     if ($days < 30) { $w = intdiv($days, 7); return $w . ($w === 1 ? ' week' : ' weeks') . ' ago'; }
     $m = intdiv($days, 30); return $m . ($m === 1 ? ' month' : ' months') . ' ago';
-}
-
-// ---- Profile pictures ----
-function initials(string $name): string {
-    $parts = preg_split('/\s+/u', trim($name)) ?: [];
-    $first = mb_substr($parts[0] ?? '', 0, 1);
-    $last = count($parts) > 1 ? mb_substr(end($parts), 0, 1) : '';
-    return mb_strtoupper($first . $last) ?: '?';
-}
-// A round picture, or the person's initials when they have not uploaded one. $u needs id, name and avatar.
-function avatar_html(array $u, int $size = 36, string $extra = ''): string {
-    $s = 'style="--av:' . $size . 'px"';
-    if (!empty($u['avatar'])) {
-        $src = url('api/avatar.php?id=' . (int)$u['id'] . '&v=' . substr(md5($u['avatar']), 0, 8));
-        return '<img class="avatar ' . e($extra) . '" ' . $s . ' src="' . e($src) . '" alt="" width="' . $size . '" height="' . $size . '">';
-    }
-    return '<span class="avatar avatar-initials ' . e($extra) . '" ' . $s . ' aria-hidden="true">' . e(initials((string)$u['name'])) . '</span>';
 }

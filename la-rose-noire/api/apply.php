@@ -101,7 +101,7 @@ $key = secret_new();
 try {
 
     $pdo->prepare("
-        INSERT INTO applications
+        INSERT INTO dbo.apptrack_applications
         (
             applicant_name,
             last_name,
@@ -120,7 +120,7 @@ try {
         )
         VALUES (
             ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, 'public', ?, ?, ?,
-            NOW() + INTERVAL " . (int)SECRET_KEY_DAYS . " DAY
+            DATEADD(DAY, " . (int)SECRET_KEY_DAYS . ", GETDATE())
         )
     ")->execute([
         $f['applicant_name'],
@@ -161,11 +161,12 @@ notify_admins(
 
 // Retrieve secret-key expiration date.
 $exp = $pdo->query("
-    SELECT DATE_FORMAT(
+    SELECT FORMAT(
         secret_expires_at,
-        '%M %e, %Y, %l:%i %p'
+        'MMMM d, yyyy, h:mm tt',
+        'en-US'
     )
-    FROM applications
+    FROM dbo.apptrack_applications
     WHERE id = $id
 ")->fetchColumn();
 

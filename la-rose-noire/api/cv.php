@@ -4,7 +4,7 @@ require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../services/applications.php';
 require_login();
 $id = (int)($_GET['id'] ?? 0);
-$st = db()->prepare('SELECT applicant_name, cv_file, cv_name FROM applications WHERE id = ?');
+$st = db()->prepare('SELECT applicant_name, cv_file, cv_name FROM dbo.apptrack_applications WHERE id = ?');
 $st->execute([$id]);
 $r = $st->fetch();
 $path = $r && $r['cv_file'] ? cv_path($r['cv_file']) : '';

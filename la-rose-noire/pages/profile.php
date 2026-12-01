@@ -3,7 +3,7 @@ require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../services/avatar.php';
 require_login();
 $me = (int)$_SESSION['user']['id'];
-$st = db()->prepare('SELECT id, name, email, contact_number, role, status, avatar, created_at FROM users WHERE id = ?');
+$st = db()->prepare('SELECT id, name, email, contact_number, role, status, avatar, created_at FROM dbo.apptrack_users WHERE id = ?');
 $st->execute([$me]);
 $u = $st->fetch();
 if (!$u) redirect(url('auth/logout.php'));

@@ -3,22 +3,22 @@ require __DIR__ . '/../auth/session.php';
 require_login();
 $pdo = db();
 $counts = array_fill_keys(STATUSES, 0);
-foreach ($pdo->query('SELECT status, COUNT(*) c FROM applications GROUP BY status') as $r) $counts[$r['status']] = (int)$r['c'];
+foreach ($pdo->query('SELECT status, COUNT(*) c FROM dbo.apptrack_applications GROUP BY status') as $r) $counts[$r['status']] = (int)$r['c'];
 $total = array_sum($counts);
-$fromWeb = (int)$pdo->query("SELECT COUNT(*) FROM applications WHERE source='public'")->fetchColumn();
-$recent = $pdo->query('SELECT id, applicant_name, email, phone, position, status, notes, source, cv_file, cv_name, self_updated_at, secret_expires_at, created_by, created_at, updated_at FROM applications ORDER BY created_at DESC, id DESC LIMIT 8')->fetchAll();
+$fromWeb = (int)$pdo->query("SELECT COUNT(*) FROM dbo.apptrack_applications WHERE source='public'")->fetchColumn();
+$recent = $pdo->query('SELECT id, applicant_name, email, phone, position, status, notes, source, cv_file, cv_name, self_updated_at, secret_expires_at, created_by, created_at, updated_at FROM dbo.apptrack_applications ORDER BY created_at DESC, id DESC OFFSET 0 ROWS FETCH NEXT 8 ROWS ONLY')->fetchAll();
 if (is_admin()) {
-    $userCount = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
-    $pending = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status='pending'")->fetchColumn();
-    $logs = $pdo->query('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 8')->fetchAll();
+    $userCount = (int)$pdo->query('SELECT COUNT(*) FROM dbo.apptrack_users')->fetchColumn();
+    $pending = (int)$pdo->query("SELECT COUNT(*) FROM dbo.apptrack_users WHERE status='pending'")->fetchColumn();
+    $logs = $pdo->query('SELECT * FROM dbo.apptrack_audit_logs ORDER BY id DESC OFFSET 0 ROWS FETCH NEXT 8 ROWS ONLY')->fetchAll();
 }
-$prev = $pdo->prepare("SELECT created_at FROM audit_logs WHERE user_id = ? AND action = 'Login' ORDER BY id DESC LIMIT 1 OFFSET 1");
+$prev = $pdo->prepare("SELECT created_at FROM dbo.apptrack_audit_logs WHERE user_id = ? AND action = 'Login' ORDER BY id DESC OFFSET 1 ROWS FETCH NEXT 1 ROWS ONLY");
 $prev->execute([$_SESSION['user']['id']]);
 $lastLogin = $prev->fetchColumn();
 $fails = 0;
-if ($lastLogin) { $f = $pdo->prepare("SELECT COUNT(*) FROM audit_logs WHERE user_id = ? AND action = 'Failed login' AND created_at > ?"); $f->execute([$_SESSION['user']['id'], $lastLogin]); $fails = (int)$f->fetchColumn(); }
+if ($lastLogin) { $f = $pdo->prepare("SELECT COUNT(*) FROM dbo.apptrack_audit_logs WHERE user_id = ? AND action = 'Failed login' AND created_at > ?"); $f->execute([$_SESSION['user']['id'], $lastLogin]); $fails = (int)$f->fetchColumn(); }
 $byPos = [];
-foreach ($pdo->query('SELECT position, COUNT(*) c FROM applications GROUP BY position ORDER BY c DESC, position LIMIT 6') as $r) $byPos[$r['position']] = (int)$r['c'];
+foreach ($pdo->query('SELECT position, COUNT(*) c FROM dbo.apptrack_applications GROUP BY position ORDER BY c DESC, position OFFSET 0 ROWS FETCH NEXT 6 ROWS ONLY') as $r) $byPos[$r['position']] = (int)$r['c'];
 $maxPos = $byPos ? max($byPos) : 0;
 $tiles = 7 + (is_admin() ? 1 : 0);
 $cols = is_admin() ? 3 : 2;

@@ -9,5 +9,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= url('scripts/app.js') ?>"></script>
 <script src="<?= url('scripts/crud.js') ?>"></script>
+<?php if (!empty($_SESSION['user'])): ?><script src="<?= url('scripts/notifications.js') ?>?v=<?= (int)@filemtime(__DIR__ . '/../scripts/notifications.js') ?>"></script><?php endif; ?>
 </body>
 </html>

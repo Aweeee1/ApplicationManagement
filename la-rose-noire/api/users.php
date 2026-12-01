@@ -14,12 +14,12 @@ $id = (int)($_POST['id'] ?? 0);
 
 function fail(string $m, int $c = 422) { json_out(['ok' => false, 'message' => $m], $c); }
 function other_active_admins(PDO $pdo, int $exceptId): int {
-    $st = $pdo->prepare("SELECT COUNT(*) FROM users WHERE role='admin' AND status='active' AND id <> ?");
+    $st = $pdo->prepare("SELECT COUNT(*) FROM dbo.apptrack_users WHERE role='admin' AND status='active' AND id <> ?");
     $st->execute([$exceptId]);
     return (int)$st->fetchColumn();
 }
 function find_user(PDO $pdo, int $id): array {
-    $st = $pdo->prepare('SELECT * FROM users WHERE id = ?');
+    $st = $pdo->prepare('SELECT * FROM dbo.apptrack_users WHERE id = ?');
     $st->execute([$id]);
     return $st->fetch() ?: fail('User not found.', 404);
 }
@@ -28,8 +28,8 @@ if ($action === 'delete') {
     if ($id === $me) fail('You cannot delete your own account.');
     $u = find_user($pdo, $id);
     if ($u['role'] === 'admin' && $u['status'] === 'active' && other_active_admins($pdo, $id) === 0) fail('At least one active administrator is required.');
-    $av = $pdo->prepare('SELECT avatar FROM users WHERE id = ?'); $av->execute([$id]); $oldAvatar = $av->fetchColumn() ?: null;
-    $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
+    $av = $pdo->prepare('SELECT avatar FROM dbo.apptrack_users WHERE id = ?'); $av->execute([$id]); $oldAvatar = $av->fetchColumn() ?: null;
+    $pdo->prepare('DELETE FROM dbo.apptrack_users WHERE id = ?')->execute([$id]);
     avatar_delete($oldAvatar);
     audit('Deleted user', "#$id {$u['email']}");
     flash('success', 'User deleted.');
@@ -51,12 +51,12 @@ if (!in_array($status, ['active', 'disabled', 'pending'], true)) $err[] = 'Choos
 if ($action === 'create' || $pw !== '') $err = array_merge($err, password_problems($pw, $email, $name));
 if ($err) fail(implode(' ', $err));
 
-$dup = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id <> ?');
+$dup = $pdo->prepare('SELECT id FROM dbo.apptrack_users WHERE email = ? AND id <> ?');
 $dup->execute([$email, $action === 'update' ? $id : 0]);
 if ($dup->fetch()) fail('Another account already uses this email.');
 
 if ($action === 'create') {
-    $pdo->prepare('INSERT INTO users (name,email,password_hash,role,status) VALUES (?,?,?,?,?)')
+    $pdo->prepare('INSERT INTO dbo.apptrack_users (name,email,password_hash,role,status) VALUES (?,?,?,?,?)')
         ->execute([$name, $email, hash_pw($pw), $role, $status]);
     audit('Created user', '#' . $pdo->lastInsertId() . " $email ($role)");
     flash('success', 'User created.');
@@ -66,10 +66,10 @@ if ($action === 'create') {
     $losesAdmin = $u['role'] === 'admin' && $u['status'] === 'active' && ($role !== 'admin' || $status !== 'active');
     if ($losesAdmin && other_active_admins($pdo, $id) === 0) fail('At least one active administrator is required.');
     if ($pw !== '') {
-        $pdo->prepare('UPDATE users SET name=?, email=?, role=?, status=?, password_hash=? WHERE id=?')
+        $pdo->prepare('UPDATE dbo.apptrack_users SET name=?, email=?, role=?, status=?, password_hash=? WHERE id=?')
             ->execute([$name, $email, $role, $status, hash_pw($pw), $id]);
     } else {
-        $pdo->prepare('UPDATE users SET name=?, email=?, role=?, status=? WHERE id=?')->execute([$name, $email, $role, $status, $id]);
+        $pdo->prepare('UPDATE dbo.apptrack_users SET name=?, email=?, role=?, status=? WHERE id=?')->execute([$name, $email, $role, $status, $id]);
     }
     audit('Updated user', "#$id $email ($role, $status)" . ($pw !== '' ? ' + password reset' : ''));
     flash('success', 'User updated.');

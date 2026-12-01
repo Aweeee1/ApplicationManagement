@@ -1,19 +1,46 @@
 <?php
 // Shared validation for staff CRUD and the public application form.
-function clean_application(array $in): array {
+// $strict = false (staff screens): one free-text "applicant_name", phone up to 40 characters.
+// $strict = true  (public form and "Request help"): last name, first name and middle initial are sent separately,
+//                  the phone number must be digits only (7-15), and applicant_name is built from the three name parts.
+// Returns [cleaned fields, list of friendly problems]. The cleaned fields always include applicant_name, last_name,
+// first_name and middle_initial (the last three are null when not used).
+function clean_application(array $in, bool $strict = false): array {
+    $tidy = fn($v): string => trim((string)preg_replace('/\s+/u', ' ', (string)$v));   // trims and collapses repeated spaces
     $f = [
-        'applicant_name' => trim($in['applicant_name'] ?? ''),
-        'email'          => trim($in['email'] ?? ''),
-        'phone'          => trim($in['phone'] ?? ''),
-        'position'       => trim($in['position'] ?? ''),
+        'applicant_name' => $tidy($in['applicant_name'] ?? ''),
+        'last_name'      => null,
+        'first_name'     => null,
+        'middle_initial' => null,
+        'email'          => trim((string)($in['email'] ?? '')),
+        'phone'          => trim((string)($in['phone'] ?? '')),
+        'position'       => trim((string)($in['position'] ?? '')),
         'status'         => $in['status'] ?? 'Pending',
-        'notes'          => trim($in['notes'] ?? ''),
+        'notes'          => trim((string)($in['notes'] ?? '')),
     ];
     $err = [];
-    if ($f['applicant_name'] === '' || mb_strlen($f['applicant_name']) > 120) $err[] = 'Enter the applicant name (up to 120 characters).';
-    if (!filter_var($f['email'], FILTER_VALIDATE_EMAIL)) $err[] = 'Enter a valid email address.';
+
+    if ($strict) {
+        $last  = $tidy($in['last_name'] ?? '');
+        $first = $tidy($in['first_name'] ?? '');
+        $mi    = mb_strtoupper(rtrim($tidy($in['middle_initial'] ?? ''), '.'));   // "j." and "J" both become "J"
+        $part  = '/^\p{L}[\p{L}\p{M} .\'’-]*$/u';                                  // letters, plus spaces, hyphens, apostrophes and periods inside
+        if ($last === '' || mb_strlen($last) > 40 || !preg_match($part, $last))    $err[] = 'Please enter your last name (letters only, up to 40 characters).';
+        if ($first === '' || mb_strlen($first) > 40 || !preg_match($part, $first)) $err[] = 'Please enter your first name (letters only, up to 40 characters).';
+        if ($mi !== '' && !preg_match('/^\p{L}$/u', $mi))                           $err[] = 'The middle initial must be a single letter. Leave it empty if you do not have one.';
+        $f['last_name']      = $last;
+        $f['first_name']     = $first;
+        $f['middle_initial'] = $mi !== '' ? $mi : null;
+        $f['applicant_name'] = $first . ($mi !== '' ? " $mi." : '') . ' ' . $last;   // same format as account sign-up
+        if ($f['phone'] !== '' && (!ctype_digit($f['phone']) || strlen($f['phone']) < 7 || strlen($f['phone']) > 15))
+            $err[] = 'Please enter your phone number using digits only (0-9), 7 to 15 digits long. Do not use spaces, dashes or a + sign.';
+    } else {
+        if ($f['applicant_name'] === '' || mb_strlen($f['applicant_name']) > 120) $err[] = 'Enter the applicant name (up to 120 characters).';
+        if (mb_strlen($f['phone']) > 40) $err[] = 'Phone number is too long.';
+    }
+
+    if (!filter_var($f['email'], FILTER_VALIDATE_EMAIL) || strlen($f['email']) > 150) $err[] = 'Enter a valid email address.';
     if ($f['position'] === '' || mb_strlen($f['position']) > 120) $err[] = 'Enter the position (up to 120 characters).';
-    if (mb_strlen($f['phone']) > 40) $err[] = 'Phone number is too long.';
     if (mb_strlen($f['notes']) > 2000) $err[] = 'Notes are too long (2000 characters max).';
     if (!in_array($f['status'], STATUSES, true)) $err[] = 'Choose a valid status.';
     return [$f, $err];

@@ -1,9 +1,9 @@
 <?php
 // ---- Edit these for your server ----
-const DB_HOST = '127.0.0.1';
-const DB_NAME = 'la_rose_noire';
-const DB_USER = 'root';
-const DB_PASS = '';
+const DB_HOST = '10.2.0.167';
+const DB_NAME = 'LRNPH_OJT';
+const DB_USER = 'lrnph_ojt';
+const DB_PASS = 'Trainee@2026';
 
 const APP_NAME   = 'La Rose Noire';
 const IDLE_LIMIT = 900; // 15 minutes (seconds)

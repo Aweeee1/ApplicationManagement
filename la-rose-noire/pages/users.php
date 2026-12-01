@@ -21,7 +21,7 @@ if ($status !== '') {
 }
 $sqlWhere = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 
-$count = $pdo->prepare('SELECT COUNT(*) FROM users' . $sqlWhere);
+$count = $pdo->prepare('SELECT COUNT(*) FROM dbo.apptrack_users' . $sqlWhere);
 $count->execute($params);
 $total = (int)$count->fetchColumn();
 
@@ -32,19 +32,19 @@ $offset = ($currentPage - 1) * $perPage;
 
 $stmt = $pdo->prepare(
     'SELECT id, name, email, role, status, avatar, created_at
-     FROM users' . $sqlWhere . '
-     ORDER BY CASE status WHEN "pending" THEN 0 WHEN "active" THEN 1 ELSE 2 END,
+     FROM dbo.apptrack_users' . $sqlWhere . '
+     ORDER BY CASE status WHEN \'pending\' THEN 0 WHEN \'active\' THEN 1 ELSE 2 END,
               created_at DESC, id DESC
-     LIMIT ' . $perPage . ' OFFSET ' . $offset
+     OFFSET ' . $offset . ' ROWS FETCH NEXT ' . $perPage . ' ROWS ONLY'
 );
 $stmt->execute($params);
 $users = $stmt->fetchAll();
 
 $stats = [
-    'all' => (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn(),
-    'active' => (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status='active'")->fetchColumn(),
-    'pending' => (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status='pending'")->fetchColumn(),
-    'disabled' => (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status='disabled'")->fetchColumn()
+    'all' => (int)$pdo->query('SELECT COUNT(*) FROM dbo.apptrack_users')->fetchColumn(),
+    'active' => (int)$pdo->query("SELECT COUNT(*) FROM dbo.apptrack_users WHERE status='active'")->fetchColumn(),
+    'pending' => (int)$pdo->query("SELECT COUNT(*) FROM dbo.apptrack_users WHERE status='pending'")->fetchColumn(),
+    'disabled' => (int)$pdo->query("SELECT COUNT(*) FROM dbo.apptrack_users WHERE status='disabled'")->fetchColumn()
 ];
 $qs = fn(int $n) => url('pages/users.php?' . http_build_query(['q' => $q, 'status' => $status, 'p' => $n]));
 $me = (int)$_SESSION['user']['id'];

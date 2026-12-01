@@ -1,4 +1,3 @@
-
 <?php
 // Creates notifications for all active administrators.
 
@@ -22,13 +21,13 @@ function notify_admins(
         $pdo = db();
 
         $stmt = $pdo->prepare("
-            INSERT INTO notifications
+            INSERT INTO dbo.apptrack_notifications
                 (user_id, application_id, type, title, message)
 
             SELECT
                 id, ?, ?, ?, ?
 
-            FROM users
+            FROM dbo.apptrack_users
 
             WHERE role = 'admin'
             AND status = 'active'

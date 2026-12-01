@@ -11,7 +11,7 @@ if (!csrf_ok()) json_out(['ok' => false, 'message' => 'Your session expired. Ref
 
 $pdo = db();
 $me = (int)$_SESSION['user']['id'];
-$cur = $pdo->prepare('SELECT avatar FROM users WHERE id = ?');
+$cur = $pdo->prepare('SELECT avatar FROM dbo.apptrack_users WHERE id = ?');
 $cur->execute([$me]);
 $old = $cur->fetchColumn() ?: null;
 $action = $_POST['action'] ?? '';
@@ -20,7 +20,7 @@ if ($action === 'upload') {
     if (empty($_FILES['avatar'])) json_out(['ok' => false, 'message' => 'No picture was received. Please choose one and try again.'], 400);
     [$name, $err] = avatar_save($_FILES['avatar']);
     if ($err) json_out(['ok' => false, 'message' => $err], 422);
-    $pdo->prepare('UPDATE users SET avatar = ? WHERE id = ?')->execute([$name, $me]);
+    $pdo->prepare('UPDATE dbo.apptrack_users SET avatar = ? WHERE id = ?')->execute([$name, $me]);
     avatar_delete($old);
     audit('Changed profile picture', 'Uploaded a new picture');
     flash('success', 'Your profile picture has been updated.');
@@ -28,7 +28,7 @@ if ($action === 'upload') {
 }
 
 if ($action === 'remove') {
-    $pdo->prepare('UPDATE users SET avatar = NULL WHERE id = ?')->execute([$me]);
+    $pdo->prepare('UPDATE dbo.apptrack_users SET avatar = NULL WHERE id = ?')->execute([$me]);
     avatar_delete($old);
     audit('Removed profile picture', 'Went back to initials');
     flash('success', 'Your profile picture has been removed.');

@@ -19,8 +19,17 @@
     else { b.disabled = false; if (b.dataset.label) b.innerHTML = b.dataset.label; }
   };
   const post = async form => {
-    const res = await fetch(form.dataset.endpoint, { method: 'POST', body: new FormData(form), credentials: 'same-origin' });
-    try { return await res.json(); } catch (e) { return { ok: false, message: 'Something went wrong. Please try again.' }; }
+    let res;
+    try {
+      res = await fetch(form.dataset.endpoint, { method: 'POST', body: new FormData(form), credentials: 'same-origin' });
+    } catch (e) {   // the browser could not get any reply at all (server down, wrong address, connection dropped)
+      console.error('Request help: network error for', form.dataset.endpoint, e);
+      return { ok: false, message: 'Could not reach the server. Check your connection and try again.' };
+    }
+    try { return await res.json(); } catch (e) {   // the server replied, but not with JSON (usually a PHP or database error)
+      console.error('Request help: HTTP ' + res.status + ' from ' + form.dataset.endpoint + ' was not JSON');
+      return { ok: false, message: 'The server had a problem (error ' + res.status + '). Please try again in a moment.' };
+    }
   };
 
   // CV picker for the edit form
@@ -69,8 +78,9 @@
       showCv(a.cv_name); editForm.querySelector('.js-expires').textContent = data.expires;
       keyForm.hidden = true; editForm.hidden = false;
       document.getElementById('helpEditTitle').focus();
-    } catch (e) {
-      say(keyMsg, 'Could not reach the server. Check your connection and try again.', 'danger');
+    } catch (e) {   // only a bug in this page's own code can land here (network problems are handled in post())
+      console.error('Request help (key step):', e);
+      say(keyMsg, 'Something went wrong on this page. Please refresh and try again.', 'danger');
     } finally { busy(keyForm, false); }
   });
 
@@ -87,7 +97,8 @@
       } else say(editMsg, data.message || 'Something went wrong.', 'danger');
       editMsg.scrollIntoView({ block: 'nearest' });
     } catch (e) {
-      say(editMsg, 'Could not reach the server. Check your connection and try again.', 'danger');
+      console.error('Request help (save step):', e);
+      say(editMsg, 'Something went wrong on this page. Please refresh and try again.', 'danger');
     } finally { busy(editForm, false); }
   });
 })();

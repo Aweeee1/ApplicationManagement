@@ -9,14 +9,14 @@ if ($q !== '') { $where[] = '(user_name LIKE ? OR details LIKE ? OR ip LIKE ?)';
 if ($action !== '') { $where[] = 'action = ?'; $params[] = $action; }
 $w = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 $per = 25;
-$cnt = $pdo->prepare('SELECT COUNT(*) FROM audit_logs' . $w); $cnt->execute($params);
+$cnt = $pdo->prepare('SELECT COUNT(*) FROM dbo.apptrack_audit_logs' . $w); $cnt->execute($params);
 $total = (int)$cnt->fetchColumn();
 $pages = max(1, (int)ceil($total / $per));
 $p = min(max(1, (int)($_GET['p'] ?? 1)), $pages);
-$st = $pdo->prepare('SELECT * FROM audit_logs' . $w . ' ORDER BY id DESC LIMIT ' . $per . ' OFFSET ' . (($p - 1) * $per));
+$st = $pdo->prepare('SELECT * FROM dbo.apptrack_audit_logs' . $w . ' ORDER BY id DESC OFFSET ' . (($p - 1) * $per) . ' ROWS FETCH NEXT ' . $per . ' ROWS ONLY');
 $st->execute($params);
 $logs = $st->fetchAll();
-$actions = $pdo->query('SELECT DISTINCT action FROM audit_logs ORDER BY action')->fetchAll(PDO::FETCH_COLUMN);
+$actions = $pdo->query('SELECT DISTINCT action FROM dbo.apptrack_audit_logs ORDER BY action')->fetchAll(PDO::FETCH_COLUMN);
 $qs = fn(int $n) => url('pages/audit-logs.php?' . http_build_query(['q' => $q, 'action' => $action, 'p' => $n]));
 $title = 'Audit logs';
 $bodyClass = 'admin-page';

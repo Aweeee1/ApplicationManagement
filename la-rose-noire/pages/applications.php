@@ -17,11 +17,11 @@ $where = []; $params = [];
 if ($q !== '') { $where[] = '(applicant_name LIKE ? OR email LIKE ? OR position LIKE ?)'; array_push($params, "%$q%", "%$q%", "%$q%"); }
 if ($status) { $where[] = 'status = ?'; $params[] = $status; }
 if ($source) { $where[] = 'source = ?'; $params[] = $source; }
-$st = db()->prepare('SELECT id, applicant_name, email, phone, position, status, notes, source, cv_file, cv_name, self_updated_at, secret_expires_at, created_by, created_at, updated_at FROM applications' . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY created_at DESC, id DESC LIMIT 500');
+$st = db()->prepare('SELECT id, applicant_name, email, phone, position, status, notes, source, cv_file, cv_name, self_updated_at, secret_expires_at, created_by, created_at, updated_at FROM dbo.apptrack_applications' . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY created_at DESC, id DESC OFFSET 0 ROWS FETCH NEXT 500 ROWS ONLY');
 $st->execute($params);
 $rows = $st->fetchAll();
 $cnt = array_fill_keys(STATUSES, 0);
-foreach (db()->query('SELECT status, COUNT(*) c FROM applications GROUP BY status') as $r0) $cnt[$r0['status']] = (int)$r0['c'];
+foreach (db()->query('SELECT status, COUNT(*) c FROM dbo.apptrack_applications GROUP BY status') as $r0) $cnt[$r0['status']] = (int)$r0['c'];
 $allCount = array_sum($cnt);
 $title = 'Applications';
 $bodyClass = 'admin-page';
