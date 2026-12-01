@@ -60,7 +60,7 @@ include __DIR__ . '/components/header.php';
     </div>
 
     <img
-      class="hero-rose spin-slow"
+      class="hero-rose"
       src="<?= url('assets/img/logo.jpg') ?>"
       alt=""
       width="260"

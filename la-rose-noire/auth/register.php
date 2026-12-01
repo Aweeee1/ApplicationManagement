@@ -65,7 +65,7 @@ include __DIR__ . '/../components/header.php';
 ?>
 <div class="auth-wrap">
   <aside class="auth-side" aria-hidden="true">
-    <img src="<?= url('assets/img/logo.jpg') ?>" alt="" width="84" height="84" class="spin-slow">
+    <img src="<?= url('assets/img/logo.jpg') ?>" alt="" width="84" height="84" >
     <h2 class="brand-title">Join the team</h2>
     <p>Ask for a staff account. It only takes a minute.</p>
     <ul class="auth-points"><li><i class="bi bi-1-circle"></i> Fill in the form</li><li><i class="bi bi-2-circle"></i> An administrator approves it</li><li><i class="bi bi-3-circle"></i> Sign in and get started</li></ul>
