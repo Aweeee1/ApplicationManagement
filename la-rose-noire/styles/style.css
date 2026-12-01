@@ -413,3 +413,143 @@ td.text-end .btn-group > .btn + .btn { margin-left: -1px; }
 .file-preview-heading small { display: block; color: var(--bs-secondary-color); overflow-wrap: anywhere; }
 .file-preview-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .file-preview-body { position: relative; height: min(55vh, 26rem); min-height: 16rem; }
+
+/* ================= Admin dashboard: compact, full-width layout ================= */
+body.dash-page main.container-xl { max-width: 1680px; padding-top: calc(1.1rem * var(--sp)) !important; padding-bottom: calc(1.25rem * var(--sp)) !important; padding-left: clamp(.85rem, 2vw, 1.75rem); padding-right: clamp(.85rem, 2vw, 1.75rem); }
+body.dash-page .app-nav > .container-xl { max-width: 1680px; }
+body.dash-page .site-footer { padding: 1rem; font-size: .85rem; }
+body.dash-page { --dg: calc(.9rem * var(--sp)); }
+
+.dash-alert { display: flex; align-items: center; gap: .75rem; padding: .55rem .9rem; margin: 0 0 var(--dg); font-size: .92rem; }
+.dash-alert > .bi { font-size: 1.25rem; }
+
+.dash-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin: 0 0 var(--dg); }
+.dash-head-text { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin-right: auto; }
+.dash-head .eyebrow { margin: 0 !important; font-size: .72rem; }
+.dash-head h1.brand-title { margin: 0; font-size: clamp(1.4rem, 1.15rem + .9vw, 1.8rem); line-height: 1.15; }
+.dash-meta { font-size: .85rem; color: var(--bs-secondary-color); }
+.dash-new { white-space: nowrap; }
+
+/* KPI strip: every tile on one row, sized to the screen */
+.kpi-strip { display: grid; grid-template-columns: repeat(var(--tiles), minmax(0, 1fr)); gap: var(--dg); margin: 0 0 var(--dg); }
+.kpi { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "num ico" "lbl lbl"; align-items: center; row-gap: .15rem; padding: calc(.75rem * var(--sp)) calc(.95rem * var(--sp)); text-decoration: none; color: var(--bs-body-color);
+  background: var(--card-bg); border: 1px solid var(--bs-border-color); border-left: 4px solid var(--bs-border-color); border-radius: var(--radius); box-shadow: var(--shadow); transition: transform .2s, border-color .2s, box-shadow .2s; }
+.kpi:hover { transform: translateY(-2px); border-left-color: var(--accent); color: var(--bs-body-color); box-shadow: 0 10px 24px rgba(0,0,0,.12); }
+.kpi > .bi { grid-area: ico; justify-self: end; font-size: 1.25rem; color: var(--accent-text); opacity: .55; }
+.kpi-num { grid-area: num; font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi-label { grid-area: lbl; font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi.total { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 38%, #0a0708), #120d10 85%); border-color: color-mix(in srgb, var(--accent) 50%, var(--bs-border-color)); border-left-color: var(--accent); color: #fff; }
+.kpi.total > .bi { color: #fff; } .kpi.total .kpi-label { color: color-mix(in srgb, var(--accent) 60%, #fff); }
+
+/* Main grid: columns share the full width and stretch to equal height */
+.dash-grid { display: grid; gap: var(--dg); align-items: stretch; }
+.dash-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dash-grid.cols-2 { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.dash-col { display: flex; flex-direction: column; gap: var(--dg); min-width: 0; }
+.dash-card { margin: 0; min-width: 0; }
+.dash-card.grow, .dash-list { flex: 1 1 auto; }
+.dash-card.grow { display: flex; flex-direction: column; } .dash-card.grow .card-body { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+.dash-list { display: flex; flex-direction: column; }
+.dash-card .card-header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: calc(.7rem * var(--sp)) calc(1.1rem * var(--sp)); }
+.dash-card .card-body { padding: calc(.9rem * var(--sp)) calc(1.1rem * var(--sp)); }
+
+/* Pipeline */
+.pipe-stack { display: flex; height: .7rem; gap: 2px; border-radius: 99px; overflow: hidden; margin-bottom: .6rem; background: color-mix(in srgb, var(--bs-body-color) 10%, transparent); }
+.pipe-stack .seg { min-width: 4px; }
+.seg-pending, .dot-pending { background: #8b7d82; } .seg-reviewing, .dot-reviewing { background: #0dcaf0; } .seg-interview, .dot-interview { background: #ffc107; } .seg-approved, .dot-approved { background: #198754; } .seg-rejected, .dot-rejected { background: #dc3545; }
+.dot { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; margin-right: .5rem; flex: none; }
+.dash-card .pipe-row { padding: .38rem .35rem; gap: .65rem; }
+.dash-card .pipe-label { width: 6.5rem; display: inline-flex; align-items: center; font-size: .9rem; }
+.dash-card .progress { height: .6rem; }
+.dash-card .pipe-val { width: 1.8rem; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.pipe-pct { width: 2.6rem; text-align: right; font-size: .78rem; color: var(--bs-secondary-color); font-variant-numeric: tabular-nums; }
+
+/* By position */
+.pos-row { display: grid; grid-template-columns: minmax(7rem, 40%) 1fr 1.8rem; align-items: center; gap: .65rem; padding: .38rem .35rem; text-decoration: none; color: var(--bs-body-color); border-radius: var(--r-ctl); transition: background .2s; }
+.pos-row:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--bs-body-color); }
+.pos-name { font-size: .9rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Lists stretch their rows evenly, so the card is filled to the bottom */
+.dash-list .list-group { flex: 1 1 auto; display: flex; flex-direction: column; }
+.dash-list .list-group-item { flex: 1 1 auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: calc(.5rem * var(--sp)) calc(1.1rem * var(--sp)); }
+.li-main { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.li-title { font-weight: 600; font-size: .94rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li-main small { font-size: .8rem; } .li-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li-time { flex: none; font-size: .76rem; white-space: nowrap; text-align: right; }
+.dash-list .badge { font-size: .74rem; padding: .3em .6em; flex: none; }
+
+@media (max-width: 1199.98px) {
+  .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dash-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-grid.cols-3 .dash-col { grid-column: 1 / -1; flex-direction: row; } .dash-grid.cols-3 .dash-col > * { flex: 1 1 0; }
+}
+@media (max-width: 767.98px) {
+  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-strip .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .dash-grid.cols-3, .dash-grid.cols-2 { grid-template-columns: minmax(0, 1fr); }
+  .dash-grid.cols-3 .dash-col { flex-direction: column; }
+  .dash-meta { order: 3; flex-basis: 100%; } .dash-new { margin-left: auto; }
+}
+
+/* Larger CV Preview Modal */
+#cvModal .modal-dialog {
+    max-width: 95vw !important;
+    width: 95vw;
+    margin: 2vh auto;
+}
+
+#cvModal .modal-content {
+    height: 94vh;
+    background: #171214;
+    border: 1px solid #514047;
+    border-radius: 12px;
+}
+
+#cvModal .modal-header {
+    padding: 15px 22px;
+}
+
+#cvModal .modal-body {
+    height: calc(94vh - 75px);
+    padding: 15px;
+    overflow: auto;
+}
+
+/* PDF Preview */
+#cvFrame {
+    width: 100%;
+    height: 100%;
+    min-height: 75vh;
+    border: none;
+    background: white;
+}
+
+/* DOCX Preview */
+#cvDoc {
+    width: 100%;
+    min-height: 75vh;
+    padding: 25px;
+    background: white;
+    overflow: auto;
+}
+
+/* Responsive for smaller screens */
+@media (max-width: 768px) {
+    #cvModal .modal-dialog {
+        max-width: 98vw !important;
+        width: 98vw;
+        margin: 1vh auto;
+    }
+
+    #cvModal .modal-content {
+        height: 96vh;
+    }
+
+    #cvModal .modal-body {
+        height: calc(96vh - 65px);
+        padding: 8px;
+    }
+
+    #cvFrame {
+        min-height: 80vh;
+    }
+}

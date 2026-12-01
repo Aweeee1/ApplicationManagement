@@ -1,4 +1,3 @@
-
 <?php
 require __DIR__ . '/../auth/session.php';
 
@@ -121,373 +120,63 @@ foreach ($notifications as $notification) {
 }
 
 $title = 'Notifications';
+$bodyClass = 'admin-page';
+$newApps = 0;
+foreach ($notifications as $nn) if ($nn['type'] === 'new_application') $newApps++;
+$updates = count($notifications) - $newApps;
 
 include __DIR__ . '/../components/header.php';
 
 ?>
+<link rel="stylesheet" href="<?= url('styles/admin.css') ?>?v=<?= (int)@filemtime(__DIR__ . '/../styles/admin.css') ?>">
+<div class="dash">
 
-<!-- PAGE HEADER -->
+<header class="hero-card slim anim-up">
+  <i class="bi bi-flower2 hero-flower" aria-hidden="true"></i>
+  <div class="hero-text"><span class="hero-date">Administration</span><h1>Notifications</h1><p>Stay updated on new applications and changes submitted by applicants.</p></div>
+  <?php if ($unread > 0): ?>
+  <div class="hero-actions"><form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="mark_all"><button type="submit" class="btn btn-outline-primary"><i class="bi bi-check2-all"></i> Mark all as read</button></form></div>
+  <?php endif; ?>
+</header>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+<section class="kpi-strip" style="--tiles:4" aria-label="Summary">
+  <div class="kpi static anim-up" style="--i:0"><span class="kpi-ico"><i class="bi bi-bell"></i></span><span class="kpi-num"><?= count($notifications) ?></span><span class="kpi-label">Recent notifications</span></div>
+  <div class="kpi static st-rejected anim-up" style="--i:1"><span class="kpi-ico"><i class="bi bi-envelope-exclamation"></i></span><span class="kpi-num"><?= $unread ?></span><span class="kpi-label">Unread</span></div>
+  <div class="kpi static st-approved anim-up" style="--i:2"><span class="kpi-ico"><i class="bi bi-person-plus"></i></span><span class="kpi-num"><?= $newApps ?></span><span class="kpi-label">New applications</span></div>
+  <div class="kpi static st-reviewing anim-up" style="--i:3"><span class="kpi-ico"><i class="bi bi-person-lines-fill"></i></span><span class="kpi-num"><?= $updates ?></span><span class="kpi-label">Applicant updates</span></div>
+</section>
 
-    <div>
-
-        <span class="eyebrow">
-            Administration
-        </span>
-
-        <h1 class="h2 brand-title mb-1">
-            <i class="bi bi-bell"></i>
-            Notifications
-        </h1>
-
-        <p class="text-body-secondary mb-0">
-
-            Stay updated on new applications and changes submitted by applicants.
-
-        </p>
-
-    </div>
-
-
-    <?php if ($unread > 0): ?>
-
-        <form method="post">
-
-            <input
-                type="hidden"
-                name="csrf"
-                value="<?= csrf() ?>">
-
-            <input
-                type="hidden"
-                name="action"
-                value="mark_all">
-
-            <button
-                type="submit"
-                class="btn btn-outline-primary">
-
-                <i class="bi bi-check2-all"></i>
-
-                Mark all as read
-
-            </button>
-
-        </form>
-
-    <?php endif; ?>
-
-</div>
-
-
-<!-- NOTIFICATION SUMMARY -->
-
-<div class="row g-3 mb-4">
-
-    <div class="col-md-6">
-
-        <div class="card h-100">
-
-            <div class="card-body d-flex align-items-center gap-3">
-
-                <div class="fs-2 text-primary">
-                    <i class="bi bi-bell"></i>
-                </div>
-
-                <div>
-
-                    <div class="text-body-secondary small">
-                        Recent notifications
-                    </div>
-
-                    <div class="h3 mb-0">
-                        <?= count($notifications) ?>
-                    </div>
-
-                </div>
-
-            </div>
-
+<section class="panel anim-up" style="--i:4">
+  <div class="panel-head"><h2>Inbox</h2><span class="panel-hint">Latest 200 notifications</span></div>
+  <div class="rows flow">
+    <?php foreach ($notifications as $nt):
+        $isUnread = !(int)$nt['is_read'];
+        $isNew = $nt['type'] === 'new_application';
+    ?>
+      <div class="row-item notif <?= $isUnread ? 'unread' : '' ?>">
+        <span class="av <?= $isNew ? 'st-approved' : 'st-reviewing' ?>"><i class="bi bi-<?= $isNew ? 'person-plus' : 'person-lines-fill' ?>" aria-hidden="true"></i></span>
+        <div class="notif-body">
+          <div class="notif-head"><strong><?= e($nt['title']) ?></strong>
+            <span class="badge <?= $isNew ? 'text-bg-success' : 'text-bg-primary' ?>"><?= $isNew ? 'New application' : 'Application updated' ?></span>
+            <span class="badge <?= $isUnread ? 'text-bg-danger' : 'text-bg-secondary' ?>"><?= $isUnread ? 'Unread' : 'Read' ?></span></div>
+          <p class="notif-msg"><?= e($nt['message']) ?></p>
+          <div class="notif-meta">
+            <?php if (!empty($nt['applicant_name'])): ?><span><i class="bi bi-person"></i> <?= e($nt['applicant_name']) ?></span><span><i class="bi bi-briefcase"></i> <?= e($nt['position']) ?></span><?php endif; ?>
+            <span><i class="bi bi-clock"></i> <?= e(date('F j, Y \a\t g:i A', strtotime($nt['created_at']))) ?></span>
+          </div>
         </div>
-
-    </div>
-
-
-    <div class="col-md-6">
-
-        <div class="card h-100">
-
-            <div class="card-body d-flex align-items-center gap-3">
-
-                <div class="fs-2 text-danger">
-                    <i class="bi bi-envelope-exclamation"></i>
-                </div>
-
-                <div>
-
-                    <div class="text-body-secondary small">
-                        Unread notifications
-                    </div>
-
-                    <div class="h3 mb-0">
-                        <?= $unread ?>
-                    </div>
-
-                </div>
-
-            </div>
-
+        <div class="notif-side">
+          <?php if (!empty($nt['application_id'])): ?>
+            <form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="mark_read"><input type="hidden" name="notification_id" value="<?= (int)$nt['id'] ?>"><input type="hidden" name="application_id" value="<?= (int)$nt['application_id'] ?>"><button type="submit" class="btn btn-sm btn-outline-primary">View application <i class="bi bi-arrow-right"></i></button></form>
+          <?php elseif ($isUnread): ?>
+            <form method="post"><input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="mark_read"><input type="hidden" name="notification_id" value="<?= (int)$nt['id'] ?>"><button type="submit" class="btn btn-sm btn-outline-secondary">Mark read</button></form>
+          <?php endif; ?>
         </div>
-
-    </div>
+      </div>
+    <?php endforeach; ?>
+    <?php if (empty($notifications)): ?><div class="empty-state"><i class="bi bi-bell-slash"></i><h2>No notifications yet</h2><p>New applications and applicant updates will appear here.</p></div><?php endif; ?>
+  </div>
+</section>
 
 </div>
-
-
-<!-- NOTIFICATION LIST -->
-
-<div class="card">
-
-    <div class="card-header d-flex align-items-center justify-content-between">
-
-        <h2 class="h5 mb-0">
-            Recent activity
-        </h2>
-
-        <span class="small text-body-secondary">
-            Latest 200 notifications
-        </span>
-
-    </div>
-
-
-    <div class="list-group list-group-flush">
-
-        <?php foreach ($notifications as $n):
-
-            $isUnread = !(int)$n['is_read'];
-
-            $isNewApplication =
-                $n['type'] === 'new_application';
-
-            $icon = $isNewApplication
-                ? 'person-plus'
-                : 'person-lines-fill';
-
-            $iconColor = $isNewApplication
-                ? 'text-success'
-                : 'text-primary';
-
-            $typeLabel = $isNewApplication
-                ? 'New Application'
-                : 'Application Updated';
-
-        ?>
-
-            <div class="list-group-item p-3 <?= $isUnread ? 'bg-body-tertiary' : '' ?>">
-
-                <div class="d-flex align-items-start gap-3">
-
-                    <!-- ICON -->
-
-                    <div class="fs-3 <?= $iconColor ?>">
-
-                        <i
-                            class="bi bi-<?= $icon ?>"
-                            aria-hidden="true">
-                        </i>
-
-                    </div>
-
-
-                    <!-- NOTIFICATION INFORMATION -->
-
-                    <div class="flex-grow-1">
-
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-
-                            <strong>
-                                <?= e($n['title']) ?>
-                            </strong>
-
-
-                            <span class="badge <?= $isNewApplication
-                                ? 'text-bg-success'
-                                : 'text-bg-primary' ?>">
-
-                                <?= e($typeLabel) ?>
-
-                            </span>
-
-
-                            <?php if ($isUnread): ?>
-
-                                <span class="badge text-bg-danger">
-                                    Unread
-                                </span>
-
-                            <?php else: ?>
-
-                                <span class="badge text-bg-secondary">
-                                    Read
-                                </span>
-
-                            <?php endif; ?>
-
-                        </div>
-
-
-                        <p class="mb-1 mt-2">
-
-                            <?= e($n['message']) ?>
-
-                        </p>
-
-
-                        <?php if (!empty($n['applicant_name'])): ?>
-
-                            <div class="small text-body-secondary">
-
-                                <i class="bi bi-person"></i>
-
-                                Applicant:
-                                <?= e($n['applicant_name']) ?>
-
-                            </div>
-
-                            <div class="small text-body-secondary">
-
-                                <i class="bi bi-briefcase"></i>
-
-                                Position:
-                                <?= e($n['position']) ?>
-
-                            </div>
-
-                        <?php endif; ?>
-
-
-                        <small class="d-block text-body-secondary mt-2">
-
-                            <i class="bi bi-clock"></i>
-
-                            <?= e(date(
-                                'F j, Y \a\t g:i A',
-                                strtotime($n['created_at'])
-                            )) ?>
-
-                        </small>
-
-                    </div>
-
-
-                    <!-- ACTIONS -->
-
-                    <div class="flex-shrink-0">
-
-                        <?php if (!empty($n['application_id'])): ?>
-
-                            <form method="post">
-
-                                <input
-                                    type="hidden"
-                                    name="csrf"
-                                    value="<?= csrf() ?>">
-
-                                <input
-                                    type="hidden"
-                                    name="action"
-                                    value="mark_read">
-
-                                <input
-                                    type="hidden"
-                                    name="notification_id"
-                                    value="<?= (int)$n['id'] ?>">
-
-                                <input
-                                    type="hidden"
-                                    name="application_id"
-                                    value="<?= (int)$n['application_id'] ?>">
-
-                                <button
-                                    type="submit"
-                                    class="btn btn-sm btn-outline-primary">
-
-                                    View application
-
-                                    <i class="bi bi-arrow-right"></i>
-
-                                </button>
-
-                            </form>
-
-                        <?php elseif ($isUnread): ?>
-
-                            <form method="post">
-
-                                <input
-                                    type="hidden"
-                                    name="csrf"
-                                    value="<?= csrf() ?>">
-
-                                <input
-                                    type="hidden"
-                                    name="action"
-                                    value="mark_read">
-
-                                <input
-                                    type="hidden"
-                                    name="notification_id"
-                                    value="<?= (int)$n['id'] ?>">
-
-                                <button
-                                    type="submit"
-                                    class="btn btn-sm btn-outline-secondary">
-
-                                    Mark read
-
-                                </button>
-
-                            </form>
-
-                        <?php endif; ?>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        <?php endforeach; ?>
-
-
-        <!-- EMPTY NOTIFICATIONS -->
-
-        <?php if (empty($notifications)): ?>
-
-            <div class="text-center py-5 px-3">
-
-                <i class="bi bi-bell-slash display-4 text-body-secondary"></i>
-
-                <h2 class="h5 mt-3">
-                    No notifications yet
-                </h2>
-
-                <p class="text-body-secondary mb-0">
-
-                    New applications and applicant updates
-                    will appear here.
-
-                </p>
-
-            </div>
-
-        <?php endif; ?>
-
-    </div>
-
-</div>
-
-
 <?php include __DIR__ . '/../components/footer.php'; ?>

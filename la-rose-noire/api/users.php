@@ -2,6 +2,7 @@
 // User management (administrators only): create, update (role/status/password), delete.
 define('IS_API', true);
 require __DIR__ . '/../auth/session.php';
+require_once __DIR__ . '/../services/avatar.php';
 require_admin();
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'message' => 'Method not allowed.'], 405);
 if (!csrf_ok()) json_out(['ok' => false, 'message' => 'Your session expired. Refresh the page and try again.'], 419);
@@ -27,7 +28,9 @@ if ($action === 'delete') {
     if ($id === $me) fail('You cannot delete your own account.');
     $u = find_user($pdo, $id);
     if ($u['role'] === 'admin' && $u['status'] === 'active' && other_active_admins($pdo, $id) === 0) fail('At least one active administrator is required.');
+    $av = $pdo->prepare('SELECT avatar FROM users WHERE id = ?'); $av->execute([$id]); $oldAvatar = $av->fetchColumn() ?: null;
     $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
+    avatar_delete($oldAvatar);
     audit('Deleted user', "#$id {$u['email']}");
     flash('success', 'User deleted.');
     json_out(['ok' => true]);

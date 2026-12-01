@@ -1,6 +1,15 @@
-
 <?php
 $user = $_SESSION['user'] ?? null;
+
+// The signed-in person's picture (the session only keeps name, email and role).
+$myAvatar = null;
+if ($user) {
+    try {
+        $avStmt = db()->prepare('SELECT avatar FROM users WHERE id = ?');
+        $avStmt->execute([$user['id']]);
+        $myAvatar = $avStmt->fetchColumn() ?: null;
+    } catch (Throwable $e) { $myAvatar = null; }
+}
 $page = basename($_SERVER['SCRIPT_NAME']);
 
 $nav = [];
@@ -91,6 +100,12 @@ font-size:<?= e($prefs['size']) ?>%"
     href="<?= url('styles/style.css') ?>"
     rel="stylesheet">
 
+<?php if ($user): ?>
+<link
+    href="<?= url('styles/admin.css') ?>?v=<?= (int)@filemtime(__DIR__ . '/../styles/admin.css') ?>"
+    rel="stylesheet">
+<?php endif; ?>
+
 <script nonce="<?= nonce() ?>">
 (function(){
 
@@ -114,7 +129,7 @@ font-size:<?= e($prefs['size']) ?>%"
 </head>
 
 <body
-    class="<?= e($bodyClass ?? '') ?>"
+    class="<?= e(($bodyClass ?? '') ?: ($user ? 'admin-page' : '')) ?>"
     data-base="<?= e(BASE_URL) ?>"
     data-csrf="<?= $user ? csrf() : '' ?>"
     <?= $user ? 'data-auth="1"' : '' ?>
@@ -150,19 +165,82 @@ font-size:<?= e($prefs['size']) ?>%"
 
             <?php if ($user): ?>
 
-                <button
-                    class="btn btn-outline-secondary"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#prefsPanel"
-                    aria-controls="prefsPanel">
+                <div class="dropdown acct">
 
-                    <i class="bi bi-palette"></i>
+                    <button
+                        type="button"
+                        class="acct-btn"
+                        id="acctBtn"
+                        data-bs-toggle="dropdown"
+                        data-bs-auto-close="true"
+                        aria-expanded="false"
+                        aria-haspopup="true"
+                        aria-label="Account menu for <?= e($user['name']) ?>">
 
-                    <span class="d-none d-sm-inline">
-                        Customize
-                    </span>
+                        <?= avatar_html(['id' => $user['id'], 'name' => $user['name'], 'avatar' => $myAvatar], 42) ?>
 
-                </button>
+                        <span class="acct-text d-none d-sm-flex">
+                            <span class="acct-name"><?= e($user['name']) ?></span>
+                            <span class="acct-role"><?= e($user['role']) ?></span>
+                        </span>
+
+                        <i class="bi bi-chevron-down acct-caret" aria-hidden="true"></i>
+
+                    </button>
+
+                    <div class="dropdown-menu dropdown-menu-end acct-menu" aria-labelledby="acctBtn">
+
+                        <div class="acct-head">
+
+                            <?= avatar_html(['id' => $user['id'], 'name' => $user['name'], 'avatar' => $myAvatar], 54) ?>
+
+                            <div class="acct-who">
+                                <strong><?= e($user['name']) ?></strong>
+                                <span class="acct-mail"><?= e($user['email'] ?? '') ?></span>
+                                <?= badge($user['role']) ?>
+                            </div>
+
+                        </div>
+
+                        <hr class="acct-sep">
+
+                        <a
+                            class="dropdown-item"
+                            href="<?= url('pages/profile.php') ?>">
+
+                            <i class="bi bi-person" aria-hidden="true"></i>
+                            My profile
+                            <span class="hint">Photo</span>
+
+                        </a>
+
+                        <button
+                            type="button"
+                            class="dropdown-item"
+                            data-bs-toggle="offcanvas"
+                            data-bs-target="#prefsPanel"
+                            aria-controls="prefsPanel">
+
+                            <i class="bi bi-palette" aria-hidden="true"></i>
+                            Customize
+                            <span class="hint">Theme &amp; text</span>
+
+                        </button>
+
+                        <hr class="acct-sep">
+
+                        <a
+                            class="dropdown-item danger"
+                            href="<?= url('auth/logout.php') ?>">
+
+                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                            Sign out
+
+                        </a>
+
+                    </div>
+
+                </div>
 
             <?php endif; ?>
 
@@ -230,31 +308,7 @@ font-size:<?= e($prefs['size']) ?>%"
 
             <div class="d-flex align-items-center gap-2 py-2 py-lg-0">
 
-                <?php if ($user): ?>
-
-                    <span class="user-chip">
-
-                        <i class="bi bi-person-circle"></i>
-
-                        <?= e($user['name']) ?>
-
-                        <small>
-                            (<?= e($user['role']) ?>)
-                        </small>
-
-                    </span>
-
-                    <a
-                        class="btn btn-outline-primary"
-                        href="<?= url('auth/logout.php') ?>">
-
-                        <i class="bi bi-box-arrow-right"></i>
-
-                        Sign out
-
-                    </a>
-
-                <?php else: ?>
+                <?php if (!$user): ?>
 
                     <a
                         class="btn btn-outline-primary"
