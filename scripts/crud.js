@@ -180,6 +180,15 @@
   // Dashboard deep links.
   const p = new URLSearchParams(location.search);
 
+  // Remove ?open= and ?new= from the address once used. Otherwise the page reload that follows a save
+  // would read them again and pop the same window back open.
+  const forgetDeepLink = () => {
+    p.delete('open');
+    p.delete('new');
+    const q = p.toString();
+    history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+  };
+
   if (p.get('open')) {
 
     const row = document.getElementById('row-' + p.get('open'));
@@ -190,12 +199,16 @@
       row.querySelector('[data-json]').click();
     }
 
+    forgetDeepLink();
+
   } else if (
     p.get('new') &&
     document.getElementById('addBtn')
   ) {
 
     document.getElementById('addBtn').click();
+
+    forgetDeepLink();
 
   }
 
