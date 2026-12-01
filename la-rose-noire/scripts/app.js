@@ -92,6 +92,16 @@
       li.classList.toggle('done', ok); li.querySelector('i').className = ok ? 'bi bi-check-circle-fill' : 'bi bi-circle';
     });
     pw.addEventListener('input', upd); cf.addEventListener('input', upd);
+
+    // Contact number: digits only. Anything else is blocked as it is typed and removed when pasted.
+    const phone = signup.elements.contact_number;
+    if (phone) {
+      phone.addEventListener('keypress', e => { if (e.key.length === 1 && !/\d/.test(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault(); });
+      phone.addEventListener('input', () => { const v = phone.value.replace(/\D/g, ''); if (v !== phone.value) phone.value = v; });
+    }
+    // Middle initial: a single letter, shown in capitals.
+    const mi = signup.elements.middle_initial;
+    if (mi) mi.addEventListener('input', () => { mi.value = mi.value.replace(/[^\p{L}]/gu, '').slice(0, 1).toUpperCase(); });
   }
 
   // Friendly checks + a loading state on the sign-in / sign-up buttons

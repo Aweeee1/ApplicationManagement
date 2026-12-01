@@ -6,7 +6,7 @@ $fs = in_array($_GET['status'] ?? '', ['active', 'disabled', 'pending'], true) ?
 $w = []; $pr = [];
 if ($q !== '') { $w[] = '(name LIKE ? OR email LIKE ?)'; array_push($pr, "%$q%", "%$q%"); }
 if ($fs !== '') { $w[] = 'status = ?'; $pr[] = $fs; }
-$st = db()->prepare('SELECT id, name, email, role, status, created_at FROM users' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . " ORDER BY status = 'pending' DESC, created_at DESC");
+$st = db()->prepare('SELECT id, name, email, contact_number, role, status, avatar, created_at FROM users' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . " ORDER BY status = 'pending' DESC, created_at DESC");
 $st->execute($pr);
 $users = $st->fetchAll();
 $me = (int)$_SESSION['user']['id'];
@@ -14,9 +14,9 @@ $title = 'Users';
 include __DIR__ . '/../components/header.php';
 $api = url('api/users.php');
 ?>
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-  <div><span class="eyebrow">Administration</span><h1 class="h2 brand-title mb-0">Users</h1></div>
-  <div class="d-flex gap-2">
+<div class="page-head">
+  <div class="page-head-text"><span class="eyebrow">Administration</span><h1 class="brand-title">Users</h1><p class="page-sub"><?= count($users) ?> <?= count($users) === 1 ? 'account' : 'accounts' ?></p></div>
+  <div class="page-head-actions">
     <form class="d-flex gap-2" method="get"><input class="form-control" type="search" name="q" value="<?= e($q) ?>" placeholder="Search users" aria-label="Search users"><button class="btn btn-outline-primary"><i class="bi bi-search"></i> Search</button></form>
     <button class="btn btn-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#userModal"><i class="bi bi-plus-lg"></i> New user</button>
   </div>
@@ -28,8 +28,8 @@ $api = url('api/users.php');
   <tbody>
   <?php foreach ($users as $u): ?>
     <tr>
-      <td><span class="fw-medium"><?= e($u['name']) ?></span><?= (int)$u['id'] === $me ? ' <small class="text-body-secondary">(you)</small>' : '' ?><small class="d-md-none d-block text-body-secondary"><?= e($u['email']) ?></small></td>
-      <td class="d-none d-md-table-cell"><?= e($u['email']) ?></td>
+      <td><div class="d-flex align-items-center gap-3"><?= avatar_html($u, 40) ?><div><span class="fw-medium"><?= e($u['name']) ?></span><?= (int)$u['id'] === $me ? ' <small class="text-body-secondary">(you)</small>' : '' ?><small class="d-md-none d-block text-body-secondary"><?= e($u['email']) ?></small></div></div></td>
+      <td class="d-none d-md-table-cell"><?= e($u['email']) ?><?php if (!empty($u['contact_number'])): ?><small class="d-block text-body-secondary"><i class="bi bi-telephone"></i> <?= e($u['contact_number']) ?></small><?php endif; ?></td>
       <td><?= badge($u['role']) ?></td><td><?= badge($u['status']) ?></td>
       <td class="d-none d-lg-table-cell small text-body-secondary"><?= e(substr($u['created_at'], 0, 10)) ?></td>
       <td class="text-end text-nowrap">

@@ -1,4 +1,3 @@
-
 <?php
 // PDO connection. Creates the database and tables on first run.
 function db(): PDO {
@@ -28,11 +27,16 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS users (
         id INT AUTO_INCREMENT PRIMARY KEY,
         name VARCHAR(100) NOT NULL,
+        last_name VARCHAR(40) NULL,
+        first_name VARCHAR(40) NULL,
+        middle_initial CHAR(1) NULL,
+        contact_number VARCHAR(15) NULL,
         email VARCHAR(150) NOT NULL UNIQUE,
         password_hash VARCHAR(255) NOT NULL,
         role ENUM('admin','staff') NOT NULL DEFAULT 'staff',
         status ENUM('active','disabled','pending') NOT NULL DEFAULT 'active',
         prefs TEXT NULL,
+        avatar VARCHAR(64) NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB");
 
@@ -105,8 +109,23 @@ function db(): PDO {
         );
     }
 
+    // Sign-up details: separate name parts and a contact number (older accounts keep just `name`).
+    if (!$pdo->query("SHOW COLUMNS FROM users LIKE 'last_name'")->fetch()) {
+        $pdo->exec(
+            'ALTER TABLE users
+            ADD last_name VARCHAR(40) NULL,
+            ADD first_name VARCHAR(40) NULL,
+            ADD middle_initial CHAR(1) NULL,
+            ADD contact_number VARCHAR(15) NULL'
+        );
+    }
+
     if (!$pdo->query("SHOW COLUMNS FROM users LIKE 'prefs'")->fetch()) {
         $pdo->exec('ALTER TABLE users ADD prefs TEXT NULL');
+    }
+
+    if (!$pdo->query("SHOW COLUMNS FROM users LIKE 'avatar'")->fetch()) {
+        $pdo->exec('ALTER TABLE users ADD avatar VARCHAR(64) NULL');
     }
 
     if (!$pdo->query("SHOW COLUMNS FROM applications LIKE 'cv_file'")->fetch()) {
