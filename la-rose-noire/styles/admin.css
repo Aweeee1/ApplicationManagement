@@ -393,3 +393,19 @@ html { overflow-y: scroll; scrollbar-gutter: stable; }
 .bell-mark:hover { color: var(--d-text); border-color: var(--d-acc); background: color-mix(in srgb, var(--d-acc) 14%, transparent); }
 .bell-empty { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: 2rem 1rem; color: var(--d-mute); font-size: .9rem; }
 .bell-empty > i { font-size: 2rem; color: var(--d-acc-text); opacity: .6; }
+
+/* ---- Responsive: bell dropdown and top bar on phones ---- */
+@media (max-width: 575.98px) {
+  /* The bell menu spans the screen under the top bar instead of hanging off the bell's left edge */
+  .bell { position: static; }
+  .bell-menu { position: absolute !important; top: 100% !important; left: .6rem !important; right: .6rem !important; transform: none !important;
+    width: auto; max-width: none; margin-top: .4rem !important; }
+  .bell-list { max-height: min(26rem, 65vh); }
+  .bell-link { padding-left: .85rem; }
+}
+@media (max-width: 420px) {
+  .acct-caret { display: none; }
+  .acct-btn { padding-right: .3rem; }
+  .bell-btn { width: 2.4rem; height: 2.4rem; font-size: 1.05rem; }
+  .bell-top { padding: .7rem .85rem; }
+}

@@ -270,10 +270,6 @@ font-size:<?= e($prefs['size']) ?>%"
 
                 <?php endif; ?>
 
-                    </a>
-
-                <?php endif; ?>
-
                 <div class="dropdown acct">
 
                     <button

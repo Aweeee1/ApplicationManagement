@@ -489,3 +489,16 @@ body.dash-page { --dg: calc(.9rem * var(--sp)); }
   .dash-grid.cols-3 .dash-col { flex-direction: column; }
   .dash-meta { order: 3; flex-basis: 100%; } .dash-new { margin-left: auto; }
 }
+
+/* ---- Responsive: very narrow phones ---- */
+body { overflow-x: clip; }   /* nothing can make the page wobble sideways */
+img, svg, video { max-width: 100%; }
+@media (max-width: 575.98px) {
+  .app-nav .navbar-brand { margin-right: 0; gap: .5rem !important; min-width: 0; }
+  .app-nav .order-lg-2 { gap: .35rem !important; }
+}
+@media (max-width: 420px) {
+  .app-nav .navbar-brand.brand-title { font-size: .82rem; letter-spacing: .05em; }
+  .app-nav .navbar-brand img { width: 30px; height: 30px; }
+  .app-nav .navbar-toggler { padding: .3rem .5rem; }
+}
