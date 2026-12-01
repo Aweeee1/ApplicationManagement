@@ -403,3 +403,13 @@ td.text-end .btn-group > .btn + .btn { margin-left: -1px; }
 .cv-state.d-none { display: none !important; }
 @media (max-width: 991.98px) { .cv-modal .modal-body { height: auto; flex: 1 1 auto; min-height: 0; } .cv-btn-label { display: none; } }
 @media (max-width: 575.98px) { .cv-actions .btn-sm { padding-left: .6rem; padding-right: .6rem; } }
+
+/* ---- Round 9: preview of the file an applicant picked ---- */
+.file-preview { margin-top: .75rem; border: 1px solid var(--bs-border-color); border-radius: var(--r-ctl); overflow: hidden; background: var(--card-bg); }
+.file-preview[hidden] { display: none; }
+.file-preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; padding: .6rem .8rem; border-bottom: 1px solid var(--bs-border-color); }
+.file-preview-heading { display: flex; align-items: center; gap: .55rem; min-width: 0; flex: 1 1 14rem; }
+.file-preview-heading > i { font-size: 1.15rem; color: var(--accent-text); flex: none; }
+.file-preview-heading small { display: block; color: var(--bs-secondary-color); overflow-wrap: anywhere; }
+.file-preview-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.file-preview-body { position: relative; height: min(55vh, 26rem); min-height: 16rem; }

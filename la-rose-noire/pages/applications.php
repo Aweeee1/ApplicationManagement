@@ -1,80 +1,64 @@
 <?php
-require __DIR__ . '/../auth/session.php';
-require_login();
-$q = trim($_GET['q'] ?? '');
-$status = in_array($_GET['status'] ?? '', STATUSES, true) ? $_GET['status'] : '';
-$source = in_array($_GET['source'] ?? '', ['staff', 'public'], true) ? $_GET['source'] : '';
-$where = []; $params = [];
-if ($q !== '') { $where[] = '(applicant_name LIKE ? OR email LIKE ? OR position LIKE ?)'; array_push($params, "%$q%", "%$q%", "%$q%"); }
-if ($status) { $where[] = 'status = ?'; $params[] = $status; }
-if ($source) { $where[] = 'source = ?'; $params[] = $source; }
-$st = db()->prepare('SELECT id, applicant_name, email, phone, position, status, notes, source, cv_file, cv_name, self_updated_at, secret_expires_at, created_by, created_at, updated_at FROM applications' . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY created_at DESC, id DESC LIMIT 500');
-$st->execute($params);
-$rows = $st->fetchAll();
-$title = 'Applications';
-include __DIR__ . '/../components/header.php';
-$api = url('api/applications.php');
-?>
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-  <div><span class="eyebrow">Recruitment</span><h1 class="h2 brand-title mb-0">Applications</h1></div>
-  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appModal" id="addBtn"><i class="bi bi-plus-lg"></i> New application</button>
-</div>
+// Shared validation for staff CRUD and the public application form.
+function clean_application(array $in, bool $strict = false): array {
+    $tidy = fn(string $v): string => trim((string)preg_replace('/\s+/u', ' ', $v));   // trims and collapses repeated spaces
+    $f = [
+        'applicant_name' => trim($in['applicant_name'] ?? ''),
+        'email'          => trim($in['email'] ?? ''),
+        'phone'          => trim($in['phone'] ?? ''),
+        'position'       => trim($in['position'] ?? ''),
+        'status'         => $in['status'] ?? 'Pending',
+        'notes'          => trim($in['notes'] ?? ''),
+        'last_name'      => null,
+        'first_name'     => null,
+        'middle_initial' => null,
+    ];
+    $err = [];
+    if ($strict) {
+        // The public forms (apply + change my application) ask for the name in three parts and the phone as digits only.
+        // The full name ("First M. Last") is still saved in applicant_name so the staff pages keep working.
+        $last = $tidy((string)($in['last_name'] ?? ''));
+        $given = $tidy((string)($in['first_name'] ?? ''));
+        $mi = mb_strtoupper(rtrim($tidy((string)($in['middle_initial'] ?? '')), '.'));   // "j." and "J" both become "J"
+        $part = '/^\p{L}[\p{L}\p{M} .\'’-]*$/u';
+        if ($last === '' || mb_strlen($last) > 40 || !preg_match($part, $last)) $err[] = 'Please enter your last name (letters only, up to 40 characters).';
+        if ($given === '' || mb_strlen($given) > 40 || !preg_match($part, $given)) $err[] = 'Please enter your first name (letters only, up to 40 characters).';
+        if ($mi !== '' && !preg_match('/^\p{L}$/u', $mi)) $err[] = 'The middle initial must be a single letter. Leave it empty if you do not have one.';
+        $f['last_name'] = $last;
+        $f['first_name'] = $given;
+        $f['middle_initial'] = $mi !== '' ? $mi : null;
+        $f['applicant_name'] = $given . ($mi !== '' ? " $mi." : '') . ' ' . $last;
+        if ($f['phone'] !== '' && (!ctype_digit($f['phone']) || strlen($f['phone']) < 7 || strlen($f['phone']) > 15))
+            $err[] = 'Please enter your phone number using digits only (0-9), 7 to 15 digits long. Do not use spaces, dashes or a + sign.';
+    } else {
+        if ($f['applicant_name'] === '' || mb_strlen($f['applicant_name']) > 120) $err[] = 'Enter the applicant name (up to 120 characters).';
+        if (mb_strlen($f['phone']) > 40) $err[] = 'Phone number is too long.';
+    }
+    if (!filter_var($f['email'], FILTER_VALIDATE_EMAIL)) $err[] = 'Enter a valid email address.';
+    if ($f['position'] === '' || mb_strlen($f['position']) > 120) $err[] = 'Enter the position (up to 120 characters).';
+    if (mb_strlen($f['notes']) > 2000) $err[] = 'Notes are too long (2000 characters max).';
+    if (!in_array($f['status'], STATUSES, true)) $err[] = 'Choose a valid status.';
+    return [$f, $err];
+}
 
-<form class="row g-2 mb-3" method="get">
-  <div class="col-12 col-md-5"><input class="form-control" type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, email or position" aria-label="Search"></div>
-  <div class="col-6 col-md-2"><select class="form-select" name="status" aria-label="Status"><option value="">All statuses</option>
-    <?php foreach (STATUSES as $s): ?><option <?= $s === $status ? 'selected' : '' ?>><?= $s ?></option><?php endforeach; ?></select></div>
-  <div class="col-6 col-md-2"><select class="form-select" name="source" aria-label="Source"><option value="">All sources</option>
-    <option value="public" <?= $source === 'public' ? 'selected' : '' ?>>Public page</option><option value="staff" <?= $source === 'staff' ? 'selected' : '' ?>>Added by staff</option></select></div>
-  <div class="col-12 col-md-3 d-flex gap-2"><button class="btn btn-outline-primary flex-fill"><i class="bi bi-funnel"></i> Filter</button><a class="btn btn-outline-secondary" href="<?= url('pages/applications.php') ?>">Reset</a></div>
-</form>
+// ---- CV / resume uploads ----
+function cv_path(string $file): string { return dirname(__DIR__) . '/storage/cvs/' . basename($file); }
 
-<div class="card"><div class="table-responsive">
-<table class="table table-hover align-middle mb-0">
-  <thead><tr><th>Applicant</th><th class="d-none d-md-table-cell">Position</th><th class="d-none d-lg-table-cell">Contact</th><th>Status</th><th class="d-none d-lg-table-cell">Added</th><th class="text-end">Actions</th></tr></thead>
-  <tbody>
-  <?php foreach ($rows as $r): ?>
-    <tr id="row-<?= $r['id'] ?>">
-      <td><span class="fw-medium"><?= e($r['applicant_name']) ?></span><?= $r['source'] === 'public' ? ' <span class="badge text-bg-light border">Web</span>' : '' ?><?= !empty($r['self_updated_at']) ? ' <span class="badge text-bg-info" title="The applicant updated their own details on ' . e($r['self_updated_at']) . '"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edited by applicant</span>' : '' ?><small class="d-md-none d-block text-body-secondary"><?= e($r['position']) ?></small></td>
-      <td class="d-none d-md-table-cell"><?= e($r['position']) ?></td>
-      <td class="d-none d-lg-table-cell"><?= e($r['email']) ?><small class="d-block text-body-secondary"><?= e($r['phone']) ?></small></td>
-      <td><?= badge($r['status']) ?></td>
-      <td class="d-none d-lg-table-cell small text-body-secondary"><?= e(substr($r['created_at'], 0, 10)) ?></td>
-      <td class="text-end text-nowrap">
-        <?php if (!empty($r['cv_file'])): ?><a class="btn btn-sm btn-outline-secondary" href="<?= url('api/cv.php?id=' . $r['id']) ?>" title="Download CV or resume"><i class="bi bi-file-earmark-person"></i> CV</a><?php endif; ?>
-        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#appModal" data-json="<?= e(json_encode($r)) ?>"><i class="bi bi-pencil"></i> Edit</button>
-        <?php if (is_admin()): ?><button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delModal" data-id="<?= $r['id'] ?>" data-name="<?= e($r['applicant_name']) ?>"><i class="bi bi-trash3"></i> Delete</button><?php endif; ?>
-      </td>
-    </tr>
-  <?php endforeach; ?>
-  <?php if (!$rows): ?><tr><td colspan="6" class="text-center text-body-secondary py-5">No applications match. Try a different search or add a new application.</td></tr><?php endif; ?>
-  </tbody>
-</table></div></div>
-
-<div class="modal fade" id="appModal" data-crud="form" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-  <form class="modal-content" data-api="<?= $api ?>">
-    <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="create"><input type="hidden" name="id" value="">
-    <div class="modal-header"><h2 class="modal-title h5" data-new="New application" data-edit="Edit application"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-    <div class="modal-body"><div class="row g-3">
-      <div class="col-md-6"><label class="form-label" for="app-applicant_name">Applicant name <span class="req">*</span></label><input class="form-control" id="app-applicant_name" name="applicant_name" required maxlength="120"></div>
-      <div class="col-md-6"><label class="form-label" for="app-position">Position <span class="req">*</span></label><input class="form-control" id="app-position" name="position" list="positions" required maxlength="120">
-        <datalist id="positions"><?php foreach (POSITIONS as $p): ?><option value="<?= e($p) ?>"><?php endforeach; ?></datalist></div>
-      <div class="col-md-6"><label class="form-label" for="app-email">Email <span class="req">*</span></label><input class="form-control" type="email" id="app-email" name="email" required></div>
-      <div class="col-md-6"><label class="form-label" for="app-phone">Phone</label><input class="form-control" id="app-phone" name="phone" maxlength="40"></div>
-      <div class="col-md-6"><label class="form-label" for="app-status">Status</label><select class="form-select" id="app-status" name="status"><?php foreach (STATUSES as $s): ?><option><?= $s ?></option><?php endforeach; ?></select></div>
-      <div class="col-12"><label class="form-label" for="app-notes">Notes</label><textarea class="form-control" id="app-notes" name="notes" rows="3" maxlength="2000"></textarea></div>
-      <div class="col-12"><div class="alert alert-danger form-msg d-none mb-0"></div></div>
-    </div></div>
-    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Save application</button></div>
-  </form></div></div>
-
-<?php if (is_admin()): ?>
-<div class="modal fade" id="delModal" data-crud="delete" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered">
-  <form class="modal-content" data-api="<?= $api ?>">
-    <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="">
-    <div class="modal-header"><h2 class="modal-title h5">Delete application</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-    <div class="modal-body">Delete the application from <strong class="js-name"></strong>? This can't be undone.<div class="alert alert-danger form-msg d-none mt-3 mb-0"></div></div>
-    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep it</button><button class="btn btn-danger" type="submit">Delete application</button></div>
-  </form></div></div>
-<?php endif; ?>
-<?php include __DIR__ . '/../components/footer.php'; ?>
+// Checks an uploaded file and moves it into storage/cvs under a random name.
+// Returns [stored name, original name, error message or null].
+function store_cv(array $up): array {
+    $big = 'That file is too big. Please send a file under ' . MAX_CV_MB . ' MB.';
+    if (in_array($up['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $up['size'] > MAX_CV_MB * 1048576) return [null, null, $big];
+    if ($up['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) return [null, null, 'The file did not upload. Please try again.'];
+    $orig = trim(mb_substr(preg_replace('/[^\p{L}\p{N}._ -]/u', '', basename($up['name'])), 0, 120)) ?: 'resume';
+    $ext = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
+    if (!in_array($ext, ['pdf', 'doc', 'docx'], true)) return [null, null, 'Please send a PDF or Word file (.pdf, .doc or .docx).'];
+    $head = (string)file_get_contents($up['tmp_name'], false, null, 0, 1024);   // the file's first bytes must match its type, whatever its name says
+    $real = match ($ext) { 'pdf' => str_contains($head, '%PDF'), 'docx' => str_starts_with($head, "PK\x03\x04"), 'doc' => str_starts_with($head, "\xD0\xCF\x11\xE0") };
+    if (!$real) return [null, null, 'That file does not look like a real PDF or Word document.'];
+    $dir = dirname(__DIR__) . '/storage/cvs';
+    if (!is_dir($dir) && !mkdir($dir, 0750, true)) return [null, null, 'We could not save your file. Please try again later.'];
+    $name = bin2hex(random_bytes(16)) . '.' . $ext;
+    if (!move_uploaded_file($up['tmp_name'], $dir . '/' . $name)) return [null, null, 'We could not save your file. Please try again later.'];
+    return [$name, $orig, null];
+}

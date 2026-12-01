@@ -1,4 +1,3 @@
-
 <?php
 // Public endpoint: applicants can update their application using their secret key.
 
@@ -46,13 +45,15 @@ $roles[] = $app['position'];
 
 // Validate submitted information.
 [$f, $err] = clean_application([
-    'applicant_name' => $_POST['applicant_name'] ?? '',
+    'last_name' => $_POST['last_name'] ?? '',
+    'first_name' => $_POST['first_name'] ?? '',
+    'middle_initial' => $_POST['middle_initial'] ?? '',
     'email' => $_POST['email'] ?? '',
     'phone' => $_POST['phone'] ?? '',
     'position' => $_POST['position'] ?? $app['position'],
     'notes' => $_POST['notes'] ?? '',
     'status' => $app['status']
-]);
+], true);   // true = three-part name and digits-only phone
 
 if (!in_array($f['position'], $roles, true)) {
     $err[] = 'Choose one of the open roles.';
@@ -133,6 +134,9 @@ try {
 
         SET
             applicant_name = ?,
+            last_name = ?,
+            first_name = ?,
+            middle_initial = ?,
             email = ?,
             phone = ?,
             position = ?,
@@ -144,6 +148,9 @@ try {
         WHERE id = ?
     ")->execute([
         $f['applicant_name'],
+        $f['last_name'],
+        $f['first_name'],
+        $f['middle_initial'],
         $f['email'],
         $f['phone'],
         $f['position'],

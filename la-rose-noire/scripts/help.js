@@ -62,7 +62,8 @@
       if (!data.ok) { say(keyMsg, data.message || 'That key did not work.', 'danger'); return; }
       const a = data.application, f = editForm.elements;
       f.secret_key.value = keyInput.value.trim();
-      f.applicant_name.value = a.applicant_name; f.email.value = a.email; f.phone.value = a.phone || ''; f.notes.value = a.notes || '';
+      f.last_name.value = a.last_name || ''; f.first_name.value = a.first_name || ''; f.middle_initial.value = a.middle_initial || '';
+      f.email.value = a.email; f.phone.value = (a.phone || '').replace(/\D/g, ''); f.notes.value = a.notes || '';   // older phone numbers with spaces or dashes are shown as digits only
       if (![...f.position.options].some(o => o.value === a.position)) f.position.add(new Option(a.position, a.position));   // a role that is no longer listed
       f.position.value = a.position;
       showCv(a.cv_name); editForm.querySelector('.js-expires').textContent = data.expires;
@@ -82,7 +83,7 @@
       const data = await post(editForm);
       if (data.ok) {
         say(editMsg, data.message, data.changed ? 'success' : 'info');
-        if (data.changed) { if (data.cv_name) showCv(data.cv_name); cv.value = ''; refreshCv(); }
+        if (data.changed) { if (data.cv_name) showCv(data.cv_name); cv.value = ''; refreshCv(); cv.dispatchEvent(new Event('change')); }
       } else say(editMsg, data.message || 'Something went wrong.', 'danger');
       editMsg.scrollIntoView({ block: 'nearest' });
     } catch (e) {

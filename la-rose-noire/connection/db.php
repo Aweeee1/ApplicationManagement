@@ -44,6 +44,9 @@ function db(): PDO {
     $pdo->exec("CREATE TABLE IF NOT EXISTS applications (
         id INT AUTO_INCREMENT PRIMARY KEY,
         applicant_name VARCHAR(120) NOT NULL,
+        last_name VARCHAR(40) NULL,
+        first_name VARCHAR(40) NULL,
+        middle_initial CHAR(1) NULL,
         email VARCHAR(150) NOT NULL,
         phone VARCHAR(40) DEFAULT '',
         position VARCHAR(120) NOT NULL,
@@ -126,6 +129,16 @@ function db(): PDO {
 
     if (!$pdo->query("SHOW COLUMNS FROM users LIKE 'avatar'")->fetch()) {
         $pdo->exec('ALTER TABLE users ADD avatar VARCHAR(64) NULL');
+    }
+
+    // Public applications now store the name in three parts too (older rows keep just applicant_name).
+    if (!$pdo->query("SHOW COLUMNS FROM applications LIKE 'last_name'")->fetch()) {
+        $pdo->exec(
+            'ALTER TABLE applications
+            ADD last_name VARCHAR(40) NULL,
+            ADD first_name VARCHAR(40) NULL,
+            ADD middle_initial CHAR(1) NULL'
+        );
     }
 
     if (!$pdo->query("SHOW COLUMNS FROM applications LIKE 'cv_file'")->fetch()) {

@@ -1,4 +1,3 @@
-
 <?php
 // Public endpoint: anyone can submit an application with a CV or resume.
 
@@ -58,7 +57,7 @@ if (time() - ($_SESSION['last_apply'] ?? 0) < 30) {
 }
 
 // Validate application fields.
-[$f, $err] = clean_application($_POST + []);
+[$f, $err] = clean_application($_POST, true);   // true = three-part name and digits-only phone
 
 if ($err) {
     json_out([
@@ -105,6 +104,9 @@ try {
         INSERT INTO applications
         (
             applicant_name,
+            last_name,
+            first_name,
+            middle_initial,
             email,
             phone,
             position,
@@ -117,11 +119,14 @@ try {
             secret_expires_at
         )
         VALUES (
-            ?, ?, ?, ?, 'Pending', ?, 'public', ?, ?, ?,
+            ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, 'public', ?, ?, ?,
             NOW() + INTERVAL " . (int)SECRET_KEY_DAYS . " DAY
         )
     ")->execute([
         $f['applicant_name'],
+        $f['last_name'],
+        $f['first_name'],
+        $f['middle_initial'],
         $f['email'],
         $f['phone'],
         $f['position'],

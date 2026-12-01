@@ -358,21 +358,58 @@ include __DIR__ . '/components/header.php';
 
         <div class="row g-3">
 
-          <div class="col-md-6">
+          <div class="col-md-5">
 
             <label
               class="form-label"
-              for="pub-applicant_name">
-              Full name <span class="req">*</span>
+              for="pub-last_name">
+              Last name <span class="req">*</span>
             </label>
 
             <input
               class="form-control"
-              id="pub-applicant_name"
-              name="applicant_name"
+              id="pub-last_name"
+              name="last_name"
               required
-              maxlength="120"
-              autocomplete="name">
+              maxlength="40"
+              autocomplete="family-name">
+
+          </div>
+
+
+          <div class="col-8 col-md-5">
+
+            <label
+              class="form-label"
+              for="pub-first_name">
+              First name <span class="req">*</span>
+            </label>
+
+            <input
+              class="form-control"
+              id="pub-first_name"
+              name="first_name"
+              required
+              maxlength="40"
+              autocomplete="given-name">
+
+          </div>
+
+
+          <div class="col-4 col-md-2">
+
+            <label
+              class="form-label"
+              for="pub-middle_initial">
+              M.I.<span class="visually-hidden"> (middle initial, optional)</span>
+            </label>
+
+            <input
+              class="form-control text-center"
+              id="pub-middle_initial"
+              name="middle_initial"
+              maxlength="1"
+              autocomplete="off">
 
           </div>
 
@@ -401,7 +438,7 @@ include __DIR__ . '/components/header.php';
             <label
               class="form-label"
               for="pub-phone">
-              Phone
+              Phone number
             </label>
 
             <input
@@ -409,8 +446,16 @@ include __DIR__ . '/components/header.php';
               type="tel"
               id="pub-phone"
               name="phone"
-              maxlength="40"
-              autocomplete="tel">
+              inputmode="numeric"
+              pattern="[0-9]{7,15}"
+              title="Numbers only (0-9), 7 to 15 digits"
+              maxlength="15"
+              autocomplete="tel-national"
+              aria-describedby="pub-phoneHelp">
+
+            <div id="pub-phoneHelp" class="form-text">
+              Numbers only (0-9). No spaces, dashes or + sign.
+            </div>
 
           </div>
 
@@ -475,8 +520,7 @@ include __DIR__ . '/components/header.php';
               id="pub-notes"
               name="notes"
               rows="4"
-              maxlength="2000">
-            </textarea>
+              maxlength="2000"></textarea>
 
           </div>
 
@@ -847,21 +891,58 @@ include __DIR__ . '/components/header.php';
         <div class="row g-3">
 
 
-          <div class="col-md-6">
+          <div class="col-md-5">
 
             <label
               class="form-label"
-              for="he-applicant_name">
-              Full name <span class="req">*</span>
+              for="he-last_name">
+              Last name <span class="req">*</span>
             </label>
 
             <input
               class="form-control"
-              id="he-applicant_name"
-              name="applicant_name"
+              id="he-last_name"
+              name="last_name"
               required
-              maxlength="120"
-              autocomplete="name">
+              maxlength="40"
+              autocomplete="family-name">
+
+          </div>
+
+
+          <div class="col-8 col-md-5">
+
+            <label
+              class="form-label"
+              for="he-first_name">
+              First name <span class="req">*</span>
+            </label>
+
+            <input
+              class="form-control"
+              id="he-first_name"
+              name="first_name"
+              required
+              maxlength="40"
+              autocomplete="given-name">
+
+          </div>
+
+
+          <div class="col-4 col-md-2">
+
+            <label
+              class="form-label"
+              for="he-middle_initial">
+              M.I.<span class="visually-hidden"> (middle initial, optional)</span>
+            </label>
+
+            <input
+              class="form-control text-center"
+              id="he-middle_initial"
+              name="middle_initial"
+              maxlength="1"
+              autocomplete="off">
 
           </div>
 
@@ -890,7 +971,7 @@ include __DIR__ . '/components/header.php';
             <label
               class="form-label"
               for="he-phone">
-              Phone
+              Phone number
             </label>
 
             <input
@@ -898,8 +979,16 @@ include __DIR__ . '/components/header.php';
               type="tel"
               id="he-phone"
               name="phone"
-              maxlength="40"
-              autocomplete="tel">
+              inputmode="numeric"
+              pattern="[0-9]{7,15}"
+              title="Numbers only (0-9), 7 to 15 digits"
+              maxlength="15"
+              autocomplete="tel-national"
+              aria-describedby="he-phoneHelp">
+
+            <div id="he-phoneHelp" class="form-text">
+              Numbers only (0-9). No spaces, dashes or + sign.
+            </div>
 
           </div>
 
@@ -1000,8 +1089,7 @@ include __DIR__ . '/components/header.php';
               id="he-notes"
               name="notes"
               rows="4"
-              maxlength="2000">
-            </textarea>
+              maxlength="2000"></textarea>
 
           </div>
 
@@ -1048,6 +1136,7 @@ include __DIR__ . '/components/header.php';
 <!-- PAGE JAVASCRIPT -->
 <script src="<?= url('scripts/careers.js') ?>?v=<?= (int)@filemtime(__DIR__ . '/scripts/careers.js') ?>"></script>
 <script src="<?= url('scripts/help.js') ?>"></script>
+<script src="<?= url('scripts/apply-extras.js') ?>?v=<?= (int)@filemtime(__DIR__ . '/scripts/apply-extras.js') ?>"></script>
 
 
 <?php include __DIR__ . '/components/footer.php'; ?>

@@ -46,7 +46,7 @@ function security_headers(): void {
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header("Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'nonce-" . nonce() . "'; "
         . "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; "
-        . "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
+        . "img-src 'self' data: blob:; frame-src 'self' blob:; object-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'");
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') header('Strict-Transport-Security: max-age=15552000');
     if (!defined('IS_API')) { header('Cache-Control: no-store'); } // pages with private data are never cached
 }
@@ -103,4 +103,21 @@ function ago(int $days): string {
     if ($days < 7) return "$days days ago";
     if ($days < 30) { $w = intdiv($days, 7); return $w . ($w === 1 ? ' week' : ' weeks') . ' ago'; }
     $m = intdiv($days, 30); return $m . ($m === 1 ? ' month' : ' months') . ' ago';
+}
+
+// ---- Profile pictures ----
+function initials(string $name): string {
+    $parts = preg_split('/\s+/u', trim($name)) ?: [];
+    $first = mb_substr($parts[0] ?? '', 0, 1);
+    $last = count($parts) > 1 ? mb_substr(end($parts), 0, 1) : '';
+    return mb_strtoupper($first . $last) ?: '?';
+}
+// A round picture, or the person's initials when they have not uploaded one. $u needs id, name and avatar.
+function avatar_html(array $u, int $size = 36, string $extra = ''): string {
+    $s = 'style="--av:' . $size . 'px"';
+    if (!empty($u['avatar'])) {
+        $src = url('api/avatar.php?id=' . (int)$u['id'] . '&v=' . substr(md5($u['avatar']), 0, 8));
+        return '<img class="avatar ' . e($extra) . '" ' . $s . ' src="' . e($src) . '" alt="" width="' . $size . '" height="' . $size . '">';
+    }
+    return '<span class="avatar avatar-initials ' . e($extra) . '" ' . $s . ' aria-hidden="true">' . e(initials((string)$u['name'])) . '</span>';
 }

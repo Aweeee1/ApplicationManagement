@@ -10,6 +10,7 @@ if (!empty($_POST['website'])) json_out(['ok' => false, 'message' => 'That secre
 
 $app = secret_require((string)($_POST['secret_key'] ?? ''));
 json_out(['ok' => true, 'expires' => $app['key_expires'], 'application' => [
-    'applicant_name' => $app['applicant_name'], 'email' => $app['email'], 'phone' => $app['phone'],
+    'applicant_name' => $app['applicant_name'], 'last_name' => $app['last_name'] ?? '', 'first_name' => $app['first_name'] ?? '',
+    'middle_initial' => $app['middle_initial'] ?? '', 'email' => $app['email'], 'phone' => $app['phone'],
     'position' => $app['position'], 'notes' => $app['notes'], 'cv_name' => $app['cv_name'],
 ]]);
