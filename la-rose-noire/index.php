@@ -1,4 +1,3 @@
-
 <?php
 // Public careers page: search and filter open roles, read details, and apply without login.
 require __DIR__ . '/auth/session.php';
@@ -552,15 +551,30 @@ include __DIR__ . '/components/header.php';
           </p>
 
           <div
-            class="secret-key"
+            class="secret-key is-hashed"
             id="secretKey"
             tabindex="0"
-            aria-label="Your secret key">
+            aria-live="polite"
+            aria-label="Your secret key is hidden">
           </div>
 
+          <p class="small text-secondary mt-2 mb-0" id="keyHint">
+            Your key is hidden. Press <strong>Reveal key</strong> to see it.
+          </p>
 
-          <!-- COPY AND DOWNLOAD -->
+
+          <!-- REVEAL, COPY AND DOWNLOAD -->
           <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+
+            <button
+              type="button"
+              class="btn btn-primary"
+              id="keyReveal"
+              aria-pressed="false"
+              aria-controls="secretKey">
+              <i class="bi bi-eye"></i>
+              <span>Reveal key</span>
+            </button>
 
             <button
               type="button"
@@ -1032,7 +1046,7 @@ include __DIR__ . '/components/header.php';
 
 
 <!-- PAGE JAVASCRIPT -->
-<script src="<?= url('scripts/careers.js') ?>"></script>
+<script src="<?= url('scripts/careers.js') ?>?v=<?= (int)@filemtime(__DIR__ . '/scripts/careers.js') ?>"></script>
 <script src="<?= url('scripts/help.js') ?>"></script>
 
 

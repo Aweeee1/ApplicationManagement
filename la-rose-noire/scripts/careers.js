@@ -1,4 +1,3 @@
-
 // Careers page: search, department filter, role details, mobile detail view and the apply pop-up.
 (() => {
   const root = document.querySelector('.careers');
@@ -146,7 +145,44 @@
   const keyDoneBtn = document.getElementById('keyDone');
   const copyBtn = document.getElementById('keyCopy');
 
+  const revealBtn = document.getElementById('keyReveal');
+  const keyHint = document.getElementById('keyHint');
+
   let keyData = null;
+  let revealed = false;
+
+  // Hidden state: one asterisk per character, in the same ABCD-EFGH-JKLM-NPQR layout.
+  const maskKey = key => key.replace(/[^-]/g, '*');
+
+  // Show either the asterisks (default) or the real key. While hidden, the real key
+  // lives only in keyData and is never written into the page.
+  const renderKey = async () => {
+    if (!keyData) return;
+
+    const data = keyData;
+
+    keyBox.classList.toggle('is-hashed', !revealed);
+
+    revealBtn.setAttribute('aria-pressed', String(revealed));
+    revealBtn.firstElementChild.className = revealed ? 'bi bi-eye-slash' : 'bi bi-eye';
+    revealBtn.lastElementChild.textContent = revealed ? 'Hide key' : 'Reveal key';
+
+    keyBox.setAttribute('aria-label', revealed ? 'Your secret key' : 'Your secret key is hidden');
+
+    keyHint.hidden = revealed;
+
+    if (revealed) {
+      keyBox.textContent = data.secret_key;
+      return;
+    }
+
+    keyBox.textContent = maskKey(data.secret_key);
+  };
+
+  revealBtn.addEventListener('click', () => {
+    revealed = !revealed;
+    renderKey();
+  });
 
   const showKey = on => {
     keyPanel.hidden = !on;
@@ -159,7 +195,13 @@
 
     if (!on) {
       keyData = null;
+      revealed = false;
       keyBox.textContent = '';
+      keyBox.classList.add('is-hashed');
+      keyHint.hidden = false;
+      revealBtn.setAttribute('aria-pressed', 'false');
+      revealBtn.firstElementChild.className = 'bi bi-eye';
+      revealBtn.lastElementChild.textContent = 'Reveal key';
       keySavedBox.checked = false;
       keyDoneBtn.disabled = true;
       copyBtn.lastElementChild.textContent = 'Copy key';
@@ -194,8 +236,9 @@
     ev.preventDefault();
 
     keyData = d;
+    revealed = false;
 
-    keyBox.textContent = d.secret_key;
+    renderKey();   // starts hidden: shows asterisks, not the key
 
     keyPanel.querySelector('.js-key-role').textContent =
       d.position || '';
@@ -209,7 +252,7 @@
       block: 'nearest'
     });
 
-    keyBox.focus();
+    revealBtn.focus();
   });
 
   // Applicant confirmation.
@@ -224,18 +267,20 @@
     try {
       await navigator.clipboard.writeText(keyData.secret_key);
     } catch (e) {
-      const r = document.createRange();
+      // Fallback: copy from a temporary field so the real key is copied even
+      // while it is hidden on screen.
+      const t = document.createElement('textarea');
 
-      r.selectNodeContents(keyBox);
+      t.value = keyData.secret_key;
+      t.setAttribute('readonly', '');
+      t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
 
-      const sel = getSelection();
-
-      sel.removeAllRanges();
-      sel.addRange(r);
+      document.body.appendChild(t);
+      t.select();
 
       document.execCommand('copy');
 
-      sel.removeAllRanges();
+      t.remove();
     }
 
     copyBtn.lastElementChild.textContent = 'Copied!';
