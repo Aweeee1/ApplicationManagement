@@ -46,7 +46,9 @@ if ($err) json_out(['ok' => false, 'message' => implode(' ', $err)], 422);
 if ($action === 'create') {
     $pdo->prepare("INSERT INTO dbo.apptrack_applications (applicant_name,email,phone,position,status,notes,source,created_by) VALUES (?,?,?,?,?,?,'staff',?)")
         ->execute([$f['applicant_name'], $f['email'], $f['phone'], $f['position'], $f['status'], $f['notes'], $_SESSION['user']['id']]);
-    audit('Created application', '#' . $pdo->lastInsertId() . " {$f['applicant_name']} ({$f['position']})");
+    $newId = (int)$pdo->lastInsertId();
+    job_link_application($newId, $f['position']);
+    audit('Created application', "#$newId {$f['applicant_name']} ({$f['position']})");
     flash('success', 'Application added.');
 } else {
     $chk = $pdo->prepare('SELECT id FROM dbo.apptrack_applications WHERE id = ?');
@@ -54,6 +56,7 @@ if ($action === 'create') {
     if (!$chk->fetch()) json_out(['ok' => false, 'message' => 'Application not found.'], 404);
     $pdo->prepare('UPDATE dbo.apptrack_applications SET applicant_name=?, email=?, phone=?, position=?, status=?, notes=? WHERE id=?')
         ->execute([$f['applicant_name'], $f['email'], $f['phone'], $f['position'], $f['status'], $f['notes'], $id]);
+    job_link_application($id, $f['position']);
     audit('Updated application', "#$id {$f['applicant_name']} (status: {$f['status']})");
     flash('success', 'Application updated.');
 }

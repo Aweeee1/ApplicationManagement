@@ -313,6 +313,37 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
+  // Copy a link that opens this role directly.
+  root.addEventListener('click', async ev => {
+    const b = ev.target.closest('.js-copy-role-link');
+
+    if (!b) return;
+
+    const link = location.origin + location.pathname + '#job-' + b.dataset.slug;
+
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch (e) {
+      const t = document.createElement('textarea');
+
+      t.value = link;
+      t.setAttribute('readonly', '');
+      t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+
+      document.body.appendChild(t);
+      t.select();
+      document.execCommand('copy');
+      t.remove();
+    }
+
+    const label = b.querySelector('span');
+    const idle = label.textContent;
+
+    label.textContent = 'Link copied';
+
+    setTimeout(() => { label.textContent = idle; }, 1800);
+  });
+
   // CV / resume picker.
   const cv = document.getElementById('pub-cv');
 

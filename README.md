@@ -86,3 +86,34 @@ The dashboard, applications, users and audit pages now use the same dark panels,
 - Authentication: the database stores only a SHA-256 hash of the key (`applications.secret_hash`) and its expiry (`secret_expires_at`); the key itself is never stored, so it cannot be shown again or recovered by anyone, including admins. Wrong keys are limited to 10 per device per 15 minutes. The hash is never loaded into the admin pages.
 - Only applications made through the public form get a key. Applications added by staff, or made before this update, have none.
 - Existing databases upgrade themselves on the next page load (two new columns on `applications`). If you tried the earlier email-link version, you can remove its leftover table with `DROP TABLE IF EXISTS application_tokens;`.
+
+## Jobs (roles managed in the database)
+
+Roles used to be a fixed list in `connection/jobs.php`. They now live in the `apptrack_jobs` table and administrators
+manage them from **Jobs** in the menu (`pages/jobs.php`, saved through `api/jobs.php`).
+
+**Set up once:** open `connection/jobs_upgrade.sql` in SSMS (connected to `LRNPH_OJT`) and run it. It creates the table if it
+is missing, adds `apptrack_applications.job_id`, imports the current roles with their full text, and links existing
+applications to their roles. The three placeholder roles are imported as drafts.
+
+What you get:
+
+- **Jobs page (admins):** add, edit, publish, close, reopen and delete roles; search and filter by status; see how many
+  applicants each role has (click the number to open those applications).
+- **Live careers page:** only roles that are *open* are shown. A draft or closed role disappears at once.
+- **Real "Posted X days ago":** worked out from the date the role was opened, so it updates by itself.
+- **Closing date:** optional. After that day the role leaves the careers page and the application form refuses it.
+- **Shareable links:** each role has a link name (slug). `index.php#job-ac-technician` opens that role. Use the
+  *Copy link* button on the careers page or on the Jobs page.
+- **Roles on applications:** applications are linked to their role by `job_id`. Renaming a role renames it on its
+  applications too. The Applications page has a role filter, and the dashboard's "By position" links use it.
+- **Safe to deploy early:** until the table exists and has at least one role, the built-in list at the bottom of
+  `connection/jobs.php` is used, and the new code skips `job_id` until that column exists.
+
+**Soft delete:** roles are never removed from the database. Run `connection/jobs_soft_delete.sql` once (it is also part of
+`jobs_upgrade.sql`). After that, *Delete* on the Jobs page only sets `deleted_at`: the role is closed and hidden from the
+list and the careers page, its applications are kept, and it can be brought back from the **Deleted** filter with
+*Restore*. Until the script has been run, the Delete button is hidden rather than removing anything.
+
+Notes: a deleted role keeps its applications, and a deleted role's title can be used again by a new role. A role needs a summary before it can be opened.
+Role titles must be unique, because applications store the title.

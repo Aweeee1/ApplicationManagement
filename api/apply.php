@@ -8,6 +8,7 @@ require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../services/applications.php';
 require_once __DIR__ . '/../services/secret.php';
 require_once __DIR__ . '/../services/notifications.php';
+require_once __DIR__ . '/../connection/jobs.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_out(['ok' => false, 'message' => 'Method not allowed.'], 405);
@@ -63,6 +64,14 @@ if ($err) {
     json_out([
         'ok' => false,
         'message' => implode(' ', $err)
+    ], 422);
+}
+
+// Only roles that are open right now can be applied for (a closed role or one past its closing date is refused).
+if (!in_array($f['position'], job_titles(), true)) {
+    json_out([
+        'ok' => false,
+        'message' => 'That role is not open for applications right now. Please choose a role from the careers page.'
     ], 422);
 }
 
@@ -148,6 +157,9 @@ try {
 
 // Retrieve the newly created application ID.
 $id = (int)$pdo->lastInsertId();
+
+// Remember which role this application is for.
+job_link_application($id, $f['position']);
 
 // Create the administrator notification.
 notify_admins(

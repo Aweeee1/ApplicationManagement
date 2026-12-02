@@ -176,6 +176,9 @@ try {
 
 }
 
+// Keep the role link in step if the applicant chose a different role.
+job_link_application((int)$app['id'], $f['position']);
+
 // Delete replaced CV.
 if ($newCv && !empty($app['cv_file'])) {
     @unlink(cv_path($app['cv_file']));

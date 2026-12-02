@@ -43,6 +43,9 @@
     modal.addEventListener('show.bs.modal', ev => {
       form.reset();
 
+      // Drop options added for a previous record (see below).
+      form.querySelectorAll('option[data-temp]').forEach(o => o.remove());
+
       const msg = modal.querySelector('.form-msg');
       if (msg) msg.classList.add('d-none');
 
@@ -56,7 +59,18 @@
 
         Object.keys(d).forEach(k => {
           if (k !== 'action' && form.elements[k] && d[k] !== null) {
-            form.elements[k].value = d[k];
+            const el = form.elements[k];
+
+            el.value = d[k];
+
+            // A value that is not in the list (for example a role that has since been closed) is added so it is kept.
+            if (el.tagName === 'SELECT' && d[k] !== '' && el.value !== String(d[k])) {
+              const o = new Option(d[k], d[k]);
+
+              o.dataset.temp = '1';
+              el.add(o);
+              el.value = d[k];
+            }
           }
         });
       }

@@ -97,7 +97,7 @@ $tiles = 7 + (is_admin() ? 1 : 0);
       <div class="panel-head"><h2>By position</h2><a href="<?= url('pages/applications.php') ?>">View all</a></div>
       <div class="panel-body">
         <?php $r = 0; foreach ($byPos as $pos => $n): $r++; $w = $maxPos ? round($n / $maxPos * 100) : 0; ?>
-          <a class="bar-row pos" href="<?= url('pages/applications.php?q=' . urlencode($pos)) ?>">
+          <a class="bar-row pos" href="<?= url('pages/applications.php?position=' . urlencode($pos)) ?>">
             <span class="bar-name"><span class="rank"><?= $r ?></span><span class="clip"><?= e($pos) ?></span></span>
             <span class="bar"><span class="bar-fill" style="width:<?= $w ?>%"></span></span>
             <span class="bar-val"><?= $n ?></span>

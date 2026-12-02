@@ -69,6 +69,7 @@ if ($user) {
             $notifItems = $listStmt->fetchAll();
         } catch (Throwable $e) { $notifItems = []; }
 
+        $nav['pages/jobs.php'] = ['Jobs', 'briefcase'];
         $nav['pages/users.php'] = ['Users', 'people'];
         $nav['pages/audit-logs.php'] = ['Audit logs', 'clipboard-data'];
 

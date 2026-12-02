@@ -168,9 +168,13 @@ include __DIR__ . '/components/header.php';
 
       <?php endforeach; ?>
 
-      <li id="noJobs" class="no-jobs" hidden>
-        No roles match your search. Try a different word, or choose
-        <strong>All</strong>.
+      <li id="noJobs" class="no-jobs" <?= $n === 0 ? '' : 'hidden' ?>>
+        <?php if ($n === 0): ?>
+          There are no open roles at the moment. Please check back soon.
+        <?php else: ?>
+          No roles match your search. Try a different word, or choose
+          <strong>All</strong>.
+        <?php endif; ?>
       </li>
 
     </ul>
@@ -180,7 +184,8 @@ include __DIR__ . '/components/header.php';
     <aside
       class="job-panel"
       aria-label="Role details"
-      tabindex="-1">
+      tabindex="-1"
+      <?= $n === 0 ? 'hidden' : '' ?>>
 
       <button type="button" class="panel-back btn btn-outline-light">
         <i class="bi bi-arrow-left"></i>
@@ -245,6 +250,20 @@ include __DIR__ . '/components/header.php';
                 Posted <?= ago($j['days']) ?>
               </span>
 
+              <?php if (!empty($j['closes'])): ?>
+                <span class="posted">
+                  Apply by <?= e($j['closes']) ?>
+                </span>
+              <?php endif; ?>
+
+              <button
+                type="button"
+                class="btn btn-outline-light btn-sm js-copy-role-link"
+                data-slug="<?= e($j['id']) ?>">
+                <i class="bi bi-link-45deg" aria-hidden="true"></i>
+                <span>Copy link</span>
+              </button>
+
             </div>
 
           </header>
@@ -252,7 +271,7 @@ include __DIR__ . '/components/header.php';
           <div class="detail-body">
 
             <h3>About the role</h3>
-            <p><?= e($j['about']) ?></p>
+            <p><?= nl2br(e($j['about'])) ?></p>
 
             <h3>Responsibilities</h3>
 

@@ -13,10 +13,15 @@ if (!function_exists('job_titles_by_dept')) {
 $q = trim($_GET['q'] ?? '');
 $status = in_array($_GET['status'] ?? '', STATUSES, true) ? $_GET['status'] : '';
 $source = in_array($_GET['source'] ?? '', ['staff', 'public'], true) ? $_GET['source'] : '';
+// Role filter: only roles that appear on at least one application can be chosen.
+$posList = db()->query("SELECT DISTINCT position FROM dbo.apptrack_applications WHERE position <> '' ORDER BY position")->fetchAll(PDO::FETCH_COLUMN);
+$position = trim($_GET['position'] ?? '');
+if ($position !== '' && !in_array($position, $posList, true)) $position = '';
 $where = []; $params = [];
 if ($q !== '') { $where[] = '(applicant_name LIKE ? OR email LIKE ? OR position LIKE ?)'; array_push($params, "%$q%", "%$q%", "%$q%"); }
 if ($status) { $where[] = 'status = ?'; $params[] = $status; }
 if ($source) { $where[] = 'source = ?'; $params[] = $source; }
+if ($position !== '') { $where[] = 'position = ?'; $params[] = $position; }
 $st = db()->prepare('SELECT id, applicant_name, email, phone, position, status, notes, source, cv_file, cv_name, self_updated_at, secret_expires_at, created_by, created_at, updated_at FROM dbo.apptrack_applications' . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY created_at DESC, id DESC OFFSET 0 ROWS FETCH NEXT 500 ROWS ONLY');
 $st->execute($params);
 $rows = $st->fetchAll();
@@ -35,7 +40,7 @@ $api = url('api/applications.php');
 
 <header class="hero-card slim anim-up">
   <i class="bi bi-flower2 hero-flower" aria-hidden="true"></i>
-  <div class="hero-text"><span class="hero-date">Recruitment</span><h1>Applications</h1><p><?= count($rows) ?> <?= count($rows) === 1 ? 'record' : 'records' ?><?= ($q !== '' || $status || $source) ? ' match your filters' : ' in total' ?></p></div>
+  <div class="hero-text"><span class="hero-date">Recruitment</span><h1>Applications</h1><p><?= count($rows) ?> <?= count($rows) === 1 ? 'record' : 'records' ?><?= ($q !== '' || $status || $source || $position !== '') ? ' match your filters' : ' in total' ?></p></div>
   <div class="hero-actions"><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appModal" id="addBtn"><i class="bi bi-plus-lg"></i> New application</button></div>
 </header>
 
@@ -44,10 +49,11 @@ $api = url('api/applications.php');
   <div class="search"><i class="bi bi-search" aria-hidden="true"></i><input class="form-control" type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, email or position" aria-label="Search"></div>
   <select class="form-select" name="source" aria-label="Source"><option value="">All sources</option>
     <option value="public" <?= $source === 'public' ? 'selected' : '' ?>>Public page</option><option value="staff" <?= $source === 'staff' ? 'selected' : '' ?>>Added by staff</option></select>
+    <select class="form-select" name="position" aria-label="Filter by role"><option value="">All roles</option><?php foreach ($posList as $p0): ?><option value="<?= e($p0) ?>" <?= $position === $p0 ? 'selected' : '' ?>><?= e($p0) ?></option><?php endforeach; ?></select>
   <div class="tb-actions"><button class="btn btn-outline-primary"><i class="bi bi-funnel"></i> Filter</button><a class="btn btn-outline-secondary" href="<?= url('pages/applications.php') ?>">Reset</a></div>
   <nav class="chips" aria-label="Filter by status">
     <?php
-      $qs0 = fn(string $s) => url('pages/applications.php') . (($x = http_build_query(array_filter(['q' => $q, 'source' => $source, 'status' => $s]))) !== '' ? '?' . $x : '');
+      $qs0 = fn(string $s) => url('pages/applications.php') . (($x = http_build_query(array_filter(['q' => $q, 'source' => $source, 'position' => $position, 'status' => $s]))) !== '' ? '?' . $x : '');
     ?>
     <a class="chip <?= $status === '' ? 'on' : '' ?>" href="<?= $qs0('') ?>"><span class="dot"></span>All <b><?= $allCount ?></b></a>
     <?php foreach (STATUSES as $s): ?><a class="chip st-<?= strtolower($s) ?> <?= $status === $s ? 'on' : '' ?>" href="<?= $qs0($s) ?>"><span class="dot"></span><?= e($s) ?> <b><?= $cnt[$s] ?></b></a><?php endforeach; ?>
