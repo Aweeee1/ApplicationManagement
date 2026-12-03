@@ -427,7 +427,7 @@
         ['Interviewer', a.interviewer_name || '']
       ], 'dp-wide dp-interview');
       // Reschedule: opens the shared window (components/reschedule-modal.php, scripts/reschedule.js)
-      const rs = el('button', 'btn btn-sm btn-outline-secondary dp-card-action');
+      const rs = el('button', 'btn btn-sm btn-outline-secondary dp-card-action js-resched');   // amber: a change to take care with
       rs.type = 'button';
       rs.append(icon('calendar2-week me-1'), document.createTextNode('Reschedule'));
       rs.dataset.reschedule = JSON.stringify({

@@ -821,3 +821,64 @@ tr.row-picked > td { background: color-mix(in srgb, var(--d-acc) 10%, transparen
   .dp .dp-step::before { display: block; }
   .dp .dp-step:first-child::before { display: none; }
 }
+
+/* ===== Traffic-light colours =====
+   Stages: yellow = waiting, blue = being looked at, orange = interview coming up, cyan = interviewed,
+   violet = shortlisted (kept apart from green so it is not mistaken for Accepted), green = accepted, red = rejected.
+   Every colour also has a word and an icon beside it, so colour is never the only clue (and bars have gaps). */
+body.admin-page { --c-pending: #ca8a04; --c-reviewed: #2563eb; --c-scheduled: #ea580c; --c-interviewed: #0891b2; --c-shortlisted: #7c3aed; --c-accepted: #15803d; --c-rejected: #dc2626;
+  --t-go: #15803d; --t-go-hover: #166534; --t-stop: #dc2626; --t-wait: #b45309; --t-info: #2563eb; --t-info-hover: #1d4ed8; }
+[data-bs-theme="dark"] body.admin-page { --c-pending: #facc15; --c-reviewed: #60a5fa; --c-scheduled: #fb923c; --c-interviewed: #22d3ee; --c-shortlisted: #a78bfa; --c-accepted: #4ade80; --c-rejected: #f87171;
+  --t-go: #22c55e; --t-go-hover: #16a34a; --t-stop: #f87171; --t-wait: #fbbf24; --t-info: #3b82f6; --t-info-hover: #2563eb; }
+
+/* stage badges */
+.admin-page .badge.bs-pending { --b: var(--c-pending); } .admin-page .badge.bs-reviewed { --b: var(--c-reviewed); }
+.admin-page .badge.bs-scheduled-for-interview { --b: var(--c-scheduled); } .admin-page .badge.bs-interviewed { --b: var(--c-interviewed); }
+.admin-page .badge.bs-shortlisted { --b: var(--c-shortlisted); } .admin-page .badge.bs-accepted { --b: var(--c-accepted); } .admin-page .badge.bs-rejected { --b: var(--c-rejected); }
+.admin-page .badge.text-bg-warning { --b: var(--c-pending); } .admin-page .badge.text-bg-info { --b: var(--c-reviewed); }
+.admin-page .badge.text-bg-success { --b: var(--c-accepted); } .admin-page .badge.text-bg-danger { --b: var(--c-rejected); }
+
+/* buttons: blue = normal action, green = save / confirm / restore, amber = change with care, red = remove or call off */
+.admin-page .btn-primary { --bs-btn-bg: var(--t-info); --bs-btn-border-color: var(--t-info); --bs-btn-color: #fff;
+  --bs-btn-hover-bg: var(--t-info-hover); --bs-btn-hover-border-color: var(--t-info-hover); --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--t-info-hover); --bs-btn-active-border-color: var(--t-info-hover); --bs-btn-active-color: #fff;
+  --bs-btn-disabled-bg: var(--t-info); --bs-btn-disabled-border-color: var(--t-info); --bs-btn-disabled-color: #fff; }
+.admin-page .btn-outline-primary { --bs-btn-color: var(--t-info); --bs-btn-border-color: color-mix(in srgb, var(--t-info) 55%, var(--d-line));
+  --bs-btn-hover-bg: var(--t-info); --bs-btn-hover-border-color: var(--t-info); --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--t-info-hover); --bs-btn-active-border-color: var(--t-info-hover); --bs-btn-active-color: #fff; }
+[data-bs-theme="dark"] .admin-page .btn-outline-primary { --bs-btn-color: #93c5fd; }
+/* save / confirm in a pop-up, and Restore */
+.admin-page .modal-footer .btn-primary[type="submit"], .admin-page .btn-success,
+.admin-page #rbRestoreModal .modal-footer .btn-primary {
+  --bs-btn-bg: var(--t-go); --bs-btn-border-color: var(--t-go); --bs-btn-color: #fff;
+  --bs-btn-hover-bg: var(--t-go-hover); --bs-btn-hover-border-color: var(--t-go-hover); --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--t-go-hover); --bs-btn-active-border-color: var(--t-go-hover); --bs-btn-active-color: #fff;
+  --bs-btn-disabled-bg: var(--t-go); --bs-btn-disabled-border-color: var(--t-go); --bs-btn-disabled-color: #fff; }
+[data-bs-theme="dark"] .admin-page .modal-footer .btn-primary[type="submit"], [data-bs-theme="dark"] .admin-page .btn-success { --bs-btn-color: #052e16; --bs-btn-hover-color: #fff; --bs-btn-disabled-color: #052e16; }
+.admin-page [data-bs-target="#rbRestoreModal"] { --bs-btn-color: var(--t-go); --bs-btn-border-color: color-mix(in srgb, var(--t-go) 55%, var(--d-line)); --bs-btn-hover-bg: var(--t-go); --bs-btn-hover-border-color: var(--t-go); --bs-btn-hover-color: #fff; }
+/* reschedule: a change to take care with */
+.admin-page #calResched, .admin-page .js-resched { --bs-btn-color: var(--t-wait); --bs-btn-border-color: color-mix(in srgb, var(--t-wait) 60%, var(--d-line)); --bs-btn-hover-bg: var(--t-wait); --bs-btn-hover-border-color: var(--t-wait); --bs-btn-hover-color: #fff; }
+/* remove / call off */
+.admin-page .btn-danger { --bs-btn-bg: var(--t-stop); --bs-btn-border-color: var(--t-stop); --bs-btn-hover-bg: color-mix(in srgb, var(--t-stop) 85%, #000); --bs-btn-hover-border-color: color-mix(in srgb, var(--t-stop) 85%, #000); }
+.admin-page .btn-outline-danger { --bs-btn-color: var(--t-stop); --bs-btn-border-color: color-mix(in srgb, var(--t-stop) 55%, var(--d-line)); --bs-btn-hover-bg: var(--t-stop); --bs-btn-hover-border-color: var(--t-stop); --bs-btn-hover-color: #fff; }
+
+/* ===== Neutral greys on the staff side (instead of the warm blush-cream), to sit with the traffic-light colours ===== */
+body.admin-page { --bs-body-bg: #f3f5f8; --bs-body-bg-rgb: 243, 245, 248; --bs-body-color: #1f2933; --bs-body-color-rgb: 31, 41, 51;
+  --bs-secondary-color: #4b5563; --bs-border-color: #dde3ea; --bs-tertiary-bg: #eef1f5; --card-bg: #ffffff;
+  --d-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .06); background-color: var(--bs-body-bg); color: var(--bs-body-color); }
+[data-bs-theme="dark"] body.admin-page { --bs-body-bg: #0b0f14; --bs-body-bg-rgb: 11, 15, 20; --bs-body-color: #e5e9ef; --bs-body-color-rgb: 229, 233, 239;
+  --bs-secondary-color: #a8b3c1; --bs-border-color: #2a3440; --bs-tertiary-bg: #151c25; --card-bg: #111821; }
+html:has(body.admin-page) { background-color: #f3f5f8; }
+html[data-bs-theme="dark"]:has(body.admin-page) { background-color: #0b0f14; }
+/* High-contrast mode keeps pure black and white */
+html[data-contrast="1"] body.admin-page { --bs-body-color: #000; --bs-secondary-color: #222; --bs-border-color: #000; --bs-body-bg: #fff; --card-bg: #fff; }
+html[data-contrast="1"][data-bs-theme="dark"] body.admin-page { --bs-body-color: #fff; --bs-secondary-color: #e8e8e8; --bs-border-color: #fff; --bs-body-bg: #000; --card-bg: #000; }
+
+/* ===== Filter chips: each stage chip gets its own traffic-light colour (dot, border and fill when selected) ===== */
+.chips .chip.st-pending { --c: var(--c-pending); } .chips .chip.st-reviewed { --c: var(--c-reviewed); }
+.chips .chip.st-scheduled-for-interview { --c: var(--c-scheduled); } .chips .chip.st-interviewed { --c: var(--c-interviewed); }
+.chips .chip.st-shortlisted { --c: var(--c-shortlisted); } .chips .chip.st-accepted { --c: var(--c-accepted); } .chips .chip.st-rejected { --c: var(--c-rejected); }
+.chips .chip:not([class*="st-"]) { --c: #64748b; }                 /* "All": neutral grey */
+[data-bs-theme="dark"] .chips .chip:not([class*="st-"]) { --c: #94a3b8; }
+.quick-views .chip { --c: var(--t-info); }                         /* My applications, Interviews in the next 7 days, Possible duplicates */
+.quick-views .chip i { color: var(--c); }

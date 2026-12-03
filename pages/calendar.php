@@ -31,7 +31,7 @@ if ($ready) {
             FROM dbo.apptrack_interviews i JOIN dbo.apptrack_applications a ON a.id = i.application_id
             WHERE i.scheduled_at >= ? AND i.scheduled_at < ?' . rb_and('application', 'a');
     $params = [$gridStart->format('Y-m-d 00:00:00'), (clone $gridEnd)->modify('+1 day')->format('Y-m-d 00:00:00')];
-    if (!$showCancelled) $sql .= " AND i.[status] <> 'cancelled'";
+    // Cancelled interviews are always loaded; "Show cancelled" only shows or hides them in the browser (scripts/calendar.js).
     if ($who > 0) { $sql .= ' AND i.interviewer_id = ?'; $params[] = $who; }
     $st = $pdo->prepare($sql . ' ORDER BY i.scheduled_at, i.id');
     $st->execute($params);
@@ -56,8 +56,9 @@ if ($ready) {
 
 $statusText = ['scheduled' => 'Scheduled', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'no_show' => 'Did not attend'];
 $statusIcon = ['scheduled' => 'calendar-event', 'completed' => 'check-circle', 'cancelled' => 'x-circle', 'no_show' => 'person-x'];
-$inMonth = 0;
-foreach ($events as $d => $list) if (substr($d, 0, 7) === $ym) $inMonth += count($list);
+$inMonthAll = 0; $inMonthActive = 0;   // with and without cancelled interviews
+foreach ($events as $d => $list) if (substr($d, 0, 7) === $ym) foreach ($list as $ev0) { $inMonthAll++; if ($ev0['status'] !== 'cancelled') $inMonthActive++; }
+$inMonth = $showCancelled ? $inMonthAll : $inMonthActive;
 $today = date('Y-m-d');
 
 $title = 'Calendar';
@@ -65,12 +66,12 @@ $bodyClass = 'admin-page';
 $extraCss = ['styles/dashboard.css', 'styles/calendar.css'];
 include __DIR__ . '/../components/header.php';
 ?>
-<div class="db cal-page">
+<div class="db cal-page<?= $showCancelled ? '' : ' hide-cancelled' ?>" id="calPage">
 
 <header class="db-head">
   <div>
     <h1 class="db-title">Interview calendar</h1>
-    <p class="db-summary"><?= $inMonth ?> <?= $inMonth === 1 ? 'interview' : 'interviews' ?> in <?= e($first->format('F Y')) ?><?= $who ? ' for ' . e($who === (int)$_SESSION['user']['id'] ? 'you' : (array_column($interviewers, 'interviewer_name', 'interviewer_id')[$who] ?? 'this interviewer')) : '' ?>.<?= $inMonth ? ' Select an interview to see its details.' : '' ?></p>
+    <p class="db-summary" id="calCount" data-active="<?= $inMonthActive ?>" data-all="<?= $inMonthAll ?>"><span class="js-n"><?= $inMonth ?> <?= $inMonth === 1 ? 'interview' : 'interviews' ?></span> in <?= e($first->format('F Y')) ?><?= $who ? ' for ' . e($who === (int)$_SESSION['user']['id'] ? 'you' : (array_column($interviewers, 'interviewer_name', 'interviewer_id')[$who] ?? 'this interviewer')) : '' ?>.<span class="js-hint"<?= $inMonth ? '' : ' hidden' ?>> Select an interview to see its details.</span></p>
   </div>
 </header>
 
@@ -134,23 +135,26 @@ include __DIR__ . '/../components/header.php';
 
 <!-- The same interviews as a list (phones) -->
 <section class="db-card cal-agenda" aria-label="Interviews in <?= e($first->format('F Y')) ?>">
-  <?php $any = false; foreach ($events as $key => $list): if (substr($key, 0, 7) !== $ym) continue; $any = true; $d = new DateTime($key); ?>
+  <?php foreach ($events as $key => $list): if (substr($key, 0, 7) !== $ym) continue; $d = new DateTime($key);
+        $onlyCancelled = !array_filter($list, fn($x) => $x['status'] !== 'cancelled'); ?>
+    <div class="cal-agenda-group<?= $onlyCancelled ? ' only-cancelled' : '' ?>">
     <h3 class="cal-agenda-day<?= $key === $today ? ' today' : '' ?>"><?= e($d->format('l, j F')) ?><?= $key === $today ? ' <span class="badge text-bg-warning">Today</span>' : '' ?></h3>
     <ul class="db-list">
       <?php foreach ($list as $ev): ?>
-        <li><button type="button" class="db-row cal-ev-row s-<?= e($ev['status']) ?>" data-ev="<?= e(json_encode($ev)) ?>">
+        <li class="<?= $ev['status'] === 'cancelled' ? 's-cancelled-item' : '' ?>"><button type="button" class="db-row cal-ev-row s-<?= e($ev['status']) ?>" data-ev="<?= e(json_encode($ev)) ?>">
           <span class="cal-ev-clock"><?= e($ev['short']) ?></span>
           <span class="db-row-main"><span class="db-row-title"><?= e($ev['name']) ?></span><small><?= e($ev['role']) ?><?= $ev['who'] ? ', with ' . e($ev['who']) : '' ?></small></span>
           <span class="badge text-bg-<?= ['scheduled' => 'warning', 'completed' => 'success', 'cancelled' => 'secondary', 'no_show' => 'danger'][$ev['status']] ?? 'secondary' ?>"><?= e($statusText[$ev['status']] ?? '') ?></span>
         </button></li>
       <?php endforeach; ?>
     </ul>
+    </div>
   <?php endforeach; ?>
-  <?php if (!$any): ?><p class="db-empty pt-3">No interviews in <?= e($first->format('F Y')) ?>.</p><?php endif; ?>
+  <p class="db-empty pt-3 js-empty"<?= $inMonth ? ' hidden' : '' ?>>No interviews in <?= e($first->format('F Y')) ?>.</p>
 </section>
 
-<?php if ($ready && !$inMonth): ?>
-  <p class="cal-hint">No interviews in <?= e($first->format('F Y')) ?><?= $who ? ' for this person' : '' ?>. Interviews appear here when an application's status is set to <strong>Scheduled for Interview</strong> and a date is chosen.</p>
+<?php if ($ready): ?>
+  <p class="cal-hint js-empty"<?= $inMonth ? ' hidden' : '' ?>>No interviews in <?= e($first->format('F Y')) ?><?= $who ? ' for this person' : '' ?>. Interviews appear here when an application's status is set to <strong>Scheduled for Interview</strong> and a date is chosen.</p>
 <?php endif; ?>
 
 </div>

@@ -1,8 +1,27 @@
-// Interview calendar: filters submit on change, and selecting an interview opens its details pop-up.
+// Interview calendar: the interviewer filter reloads, "Show cancelled" shows or hides at once, and selecting an interview opens its details pop-up.
 // "Add to my calendar" saves a standard .ics file that Outlook, Google Calendar and phones can open.
 (() => {
   const filters = document.querySelector('.cal-filters');
-  if (filters) filters.addEventListener('change', () => filters.submit());
+  const page = document.getElementById('calPage');
+  const toggle = document.getElementById('calCancelled');
+  // The interviewer filter loads that person's interviews from the server.
+  if (filters) filters.addEventListener('change', ev => { if (ev.target !== toggle) filters.submit(); });
+  // "Show cancelled" only shows or hides interviews already on the page: instant, no reload, no flicker.
+  if (toggle && page) toggle.addEventListener('change', () => {
+    const on = toggle.checked;
+    page.classList.toggle('hide-cancelled', !on);
+    const count = document.getElementById('calCount');
+    if (count) {
+      const n = Number(on ? count.dataset.all : count.dataset.active);
+      count.querySelector('.js-n').textContent = n + (n === 1 ? ' interview' : ' interviews');
+      const hint = count.querySelector('.js-hint'); if (hint) hint.hidden = n === 0;
+      document.querySelectorAll('.js-empty').forEach(el => { el.hidden = n > 0; });
+    }
+    // Keep the choice in the address and in the month links, so it stays when moving between months.
+    const fix = href => { const u = new URL(href, location.href); if (on) u.searchParams.set('cancelled', '1'); else u.searchParams.delete('cancelled'); return u.pathname + u.search; };
+    history.replaceState(null, '', fix(location.href));
+    document.querySelectorAll('.cal-nav a[href]').forEach(a => { a.href = fix(a.href); });
+  });
 
   const modalEl = document.getElementById('calModal');
   if (!modalEl) return;

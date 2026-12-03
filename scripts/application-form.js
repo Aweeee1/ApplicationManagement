@@ -72,13 +72,13 @@
   const whereLabel = document.getElementById('app-whereLabel');
   const WHERE = { in_person: ['Location', 'HR office, ground floor'], phone: ['Phone number to call', '09171234567'], video: ['Meeting link', 'https://meet.google.com/abc-defg-hij'] };
   // Calendar picker (flatpickr). The real field keeps the "2026-12-02T14:30" format the server expects;
-  // the person sees a friendly "December 2, 2026 at 2:30 PM" box that opens a calendar with a time selector.
+  // the person sees a friendly "December 2, 2026, 02:30 PM" box that opens a calendar with a time selector.
   const FMT = 'Y-m-d\TH:i';
   const fp = (ivAt && window.flatpickr) ? window.flatpickr(ivAt, {
     enableTime: true,
     dateFormat: FMT,
     altInput: true,
-    altFormat: 'F j, Y \a\t h:i K',
+    altFormat: 'F j, Y, h:i K',
     altInputClass: 'form-control',
     minuteIncrement: 5,
     time_24hr: false,

@@ -93,7 +93,9 @@ function badge(string $status): string {
           'active' => 'success', 'disabled' => 'secondary', 'pending' => 'warning', 'admin' => 'dark', 'staff' => 'light', 'hr_manager' => 'primary', 'hr_supervisor' => 'info', 'hr_officer' => 'secondary'];
     $i = ['Pending' => 'hourglass-split', 'Reviewed' => 'clipboard-check', 'Shortlisted' => 'star', 'Scheduled for Interview' => 'calendar-event', 'Interviewed' => 'chat-dots', 'Accepted' => 'check-circle', 'Rejected' => 'x-circle',
           'active' => 'check-circle', 'disabled' => 'slash-circle', 'pending' => 'hourglass-split', 'admin' => 'shield-check', 'staff' => 'person', 'hr_manager' => 'briefcase', 'hr_supervisor' => 'person-lines-fill', 'hr_officer' => 'person-check']; // icon + word, so color is never the only clue
-    return '<span class="badge text-bg-' . ($c[$status] ?? 'secondary') . '"><i class="bi bi-' . ($i[$status] ?? 'circle') . ' me-1" aria-hidden="true"></i>' . e(isset(ROLES[$status]) ? role_label($status) : ucfirst($status)) . '</span>';
+    // Application stages also get their own colour class (bs-pending, bs-accepted, ...), set in styles/admin.css.
+    $stage = in_array($status, STATUSES, true) ? ' bs-' . status_slug($status) : '';
+    return '<span class="badge text-bg-' . ($c[$status] ?? 'secondary') . $stage . '"><i class="bi bi-' . ($i[$status] ?? 'circle') . ' me-1" aria-hidden="true"></i>' . e(isset(ROLES[$status]) ? role_label($status) : ucfirst($status)) . '</span>';
 }
 
 // ---------------------------------------------------------------- security helpers

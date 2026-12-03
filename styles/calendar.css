@@ -68,3 +68,8 @@
   .cal-filters, .cal-filters .form-select { width: 100%; }
   .cal-m-list > div { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
 }
+
+/* "Show cancelled" off: cancelled interviews are on the page but hidden (switched in the browser, no reload) */
+.hide-cancelled .cal-ev.s-cancelled,
+.hide-cancelled .s-cancelled-item,
+.hide-cancelled .cal-agenda-group.only-cancelled { display: none; }
