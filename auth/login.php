@@ -74,9 +74,9 @@ include __DIR__ . '/../components/header.php';
       <form method="post" class="js-auth" novalidate>
         <input type="hidden" name="csrf" value="<?= csrf() ?>">
         <div class="mb-3"><label class="form-label" for="email">Email address</label>
-          <input class="form-control form-control-lg" type="email" id="email" name="email" required autofocus autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" value="<?= e($_POST['email'] ?? '') ?>"></div>
+          <input class="form-control form-control-lg" type="email" id="email" placeholder="name@larosenoire.com" name="email" required autofocus autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" value="<?= e($_POST['email'] ?? '') ?>"></div>
         <div class="mb-2"><label class="form-label" for="password">Password</label>
-          <div class="pw-field"><input class="form-control form-control-lg" type="password" id="password" name="password" required autocomplete="current-password">
+          <div class="pw-field"><input class="form-control form-control-lg" type="password" id="password" placeholder="Your password" name="password" required autocomplete="current-password">
             <button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i><span>Show</span></button></div>
           <div class="caps-note d-none" role="status"><i class="bi bi-capslock-fill" aria-hidden="true"></i> Caps Lock is on</div></div>
         <button class="btn btn-blush btn-lg w-100 mt-4 js-submit"><span class="label">Sign in</span></button>

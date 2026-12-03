@@ -56,7 +56,7 @@ function require_perm(string $perm): void {
     require_login();
     if (can($perm)) return;
     if (defined('IS_API')) json_out(['ok' => false, 'message' => 'You do not have permission to do that. It needs ' . perm_role_label($perm) . ' or above.'], 403);
-    flash('danger', 'Your role does not have access to that page.');
+    flash('warning', 'That page needs ' . perm_role_label($perm) . ' or above, and your role is ' . role_label(my_role()) . '. Ask an HR Manager if you need access.');
     redirect(url('pages/dashboard.php'));
 }
 

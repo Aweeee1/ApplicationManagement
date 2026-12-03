@@ -5,6 +5,7 @@ require_once __DIR__ . '/../connection/jobs.php';
 require_once __DIR__ . '/../services/tracking.php';
 require_once __DIR__ . '/../services/duplicates.php';
 require_once __DIR__ . '/../services/email_templates.php';
+require_once __DIR__ . '/../services/owners.php';
 // Safety net: if connection/jobs.php is an older copy without this helper, build the grouped list here instead of crashing.
 if (!function_exists('job_titles_by_dept')) {
     function job_titles_by_dept(): array {
@@ -23,7 +24,31 @@ if ($position !== '' && !in_array($position, $posList, true)) $position = '';
 $where = []; $params = [];
 if (recycle_ready('application')) $where[] = 'deleted_at IS NULL';   // deleted applications live in the Recycle Bin
 $binCount = can('recycle.view') ? recycle_count('application') : 0;
-if ($q !== '') { $where[] = '(applicant_name LIKE ? OR email LIKE ? OR position LIKE ?)'; array_push($params, "%$q%", "%$q%", "%$q%"); }
+// Search: name, email, position, notes, phone number (digits, so 0917-123 finds 0917123...) and #ID.
+if ($q !== '') {
+    $like = '%' . str_replace(['[', '%', '_'], ['[[]', '[%]', '[_]'], $q) . '%';   // typed % and _ are searched for, not wildcards
+    $or = ['applicant_name LIKE ?', 'email LIKE ?', 'position LIKE ?', 'notes LIKE ?'];
+    array_push($params, $like, $like, $like, $like);
+    $digits = preg_replace('/\D/', '', $q);
+    if (strlen($digits) >= 3) { $or[] = sql_digits('phone') . ' LIKE ?'; $params[] = '%' . $digits . '%'; }
+    if (preg_match('/^#?(\d{1,9})$/', $q, $m0)) { $or[] = 'id = ?'; $params[] = (int)$m0[1]; }
+    $where[] = '(' . implode(' OR ', $or) . ')';
+}
+// Date applied (from / to, both included).
+$okDate = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4)) ? $v : '';
+$from = $okDate($_GET['from'] ?? ''); $to = $okDate($_GET['to'] ?? '');
+if ($from && $to && $from > $to) [$from, $to] = [$to, $from];
+if ($from) { $where[] = 'created_at >= ?'; $params[] = $from; }
+if ($to) { $where[] = 'created_at < DATEADD(DAY, 1, CAST(? AS date))'; $params[] = $to; }
+// Owner: me, nobody, or one person.
+$ownerOn = owner_ready();
+$owners = $ownerOn ? owner_choices() : [];
+$ownerIn = (string)($_GET['owner'] ?? '');
+$owner = !$ownerOn ? '' : (in_array($ownerIn, ['me', 'none'], true) ? $ownerIn : (isset($owners[(int)$ownerIn]) ? (string)(int)$ownerIn : ''));
+$myId = (int)($_SESSION['user']['id'] ?? 0);
+if ($owner === 'me') { $where[] = 'assigned_to = ?'; $params[] = $myId; }
+elseif ($owner === 'none') $where[] = 'assigned_to IS NULL';
+elseif ($owner !== '') { $where[] = 'assigned_to = ?'; $params[] = (int)$owner; }
 if ($status) { $where[] = 'status = ?'; $params[] = $status; }
 if ($source) { $where[] = 'source = ?'; $params[] = $source; }
 if ($position !== '') { $where[] = 'position = ?'; $params[] = $position; }
@@ -36,6 +61,9 @@ if ($dup) $where[] = "id IN (SELECT a2.id FROM dbo.apptrack_applications a2 JOIN
     . " AND (LOWER(LTRIM(RTRIM(b2.email))) = LOWER(LTRIM(RTRIM(a2.email))) OR (a2.phone IS NOT NULL AND a2.phone <> '' AND " . sql_digits('b2.phone') . ' = ' . sql_digits('a2.phone') . '))'
     . rb_and('application', 'b2') . rb_and('application', 'a2') . ')';
 $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+// Filters that live under "More filters" (the panel opens by itself when one of them is set).
+$moreCount = ($position !== '' ? 1 : 0) + ($source ? 1 : 0) + ($owner !== '' && $owner !== 'me' ? 1 : 0) + ($from || $to ? 1 : 0);
+$filtered = $q !== '' || $status || $source || $position !== '' || $iv || $dup || $from || $to || $owner !== '';
 
 // Sorting (column headers) and paging. Only known columns are ever put into the SQL.
 $sortCols = ['name' => 'applicant_name', 'position' => 'position', 'status' => 'status', 'added' => 'created_at'];
@@ -76,7 +104,7 @@ if (($_GET['export'] ?? '') === 'csv') {
         $n++;
     }
     fclose($out);
-    audit('Exported applications', $n . ' row(s) to CSV' . ($q !== '' ? ", search \"$q\"" : '') . ($status ? ", status $status" : '') . ($position !== '' ? ", role $position" : '') . ($source ? ", source $source" : '') . ($iv ? ', interviews this week' : ''));
+    audit('Exported applications', $n . ' row(s) to CSV' . ($q !== '' ? ", search \"$q\"" : '') . ($status ? ", status $status" : '') . ($position !== '' ? ", role $position" : '') . ($source ? ", source $source" : '') . ($iv ? ', interviews this week' : '') . ($from || $to ? ', added ' . ($from ?: 'any') . ' to ' . ($to ?: 'today') : '') . ($owner !== '' ? ', owner ' . $owner : ''));
     exit;
 }
 
@@ -86,7 +114,7 @@ $total = (int)$cs->fetchColumn();
 $pages = max(1, (int)ceil($total / $per));
 $pageNo = min($pageNo, $pages);
 $offset = ($pageNo - 1) * $per;
-$st = db()->prepare('SELECT id, applicant_name, last_name, first_name, middle_initial, email, phone, position, status, notes, source, cv_file, cv_name, self_updated_at, secret_expires_at, created_by, created_at, updated_at FROM dbo.apptrack_applications' . $whereSql . ' ORDER BY ' . $orderSql . " OFFSET $offset ROWS FETCH NEXT $per ROWS ONLY");
+$st = db()->prepare('SELECT id, applicant_name, last_name, first_name, middle_initial, email, phone, position, status, notes, source, cv_file, cv_name, self_updated_at, secret_expires_at, created_by, created_at, updated_at' . ($ownerOn ? ', assigned_to' : '') . ' FROM dbo.apptrack_applications' . $whereSql . ' ORDER BY ' . $orderSql . " OFFSET $offset ROWS FETCH NEXT $per ROWS ONLY");
 $st->execute($params);
 $rows = $st->fetchAll();
 $dupMap = dup_counts(array_map(fn($r0) => (int)$r0['id'], $rows));
@@ -96,7 +124,12 @@ if ($creatorIds) {
     $cs = db()->query('SELECT id, name FROM dbo.apptrack_users WHERE id IN (' . implode(',', $creatorIds) . ')');
     foreach ($cs as $c0) $creators[(int)$c0['id']] = $c0['name'];
 }
-foreach ($rows as $i0 => $r0) $rows[$i0]['created_by_name'] = $creators[(int)$r0['created_by']] ?? null;
+foreach ($rows as $i0 => $r0) {
+    $rows[$i0]['created_by_name'] = $creators[(int)$r0['created_by']] ?? null;
+    if ($ownerOn) { $rows[$i0]['assigned_to'] = $r0['assigned_to'] !== null ? (int)$r0['assigned_to'] : ''; $rows[$i0]['owner_name'] = owner_name($r0['assigned_to'] !== null ? (int)$r0['assigned_to'] : null); }
+}
+$myCount = 0;
+if ($ownerOn) { $mc = db()->prepare('SELECT COUNT(*) FROM dbo.apptrack_applications WHERE assigned_to = ?' . rb_and('application')); $mc->execute([$myId]); $myCount = (int)$mc->fetchColumn(); }
 // Scheduled interviews for the listed applications (shown under the status, in the popup and filled into the Edit form).
 $ivReady = tbl_ready('apptrack_interviews');
 $interviewers = [];
@@ -121,8 +154,8 @@ $bodyClass = 'admin-page';
 $withCvPreview = true;
 $jobGroups = job_titles_by_dept();
 // Builds a link to this page that keeps the current filters, sort and page size; $over changes some of them (null removes one).
-$link = function (array $over = []) use ($q, $source, $position, $status, $iv, $dup, $sortKey, $dir, $per, $pageNo): string {
-    $cur = ['q' => $q, 'source' => $source, 'position' => $position, 'status' => $status, 'iv' => $iv, 'dup' => $dup,
+$link = function (array $over = []) use ($q, $source, $position, $status, $iv, $dup, $from, $to, $owner, $sortKey, $dir, $per, $pageNo): string {
+    $cur = ['q' => $q, 'source' => $source, 'position' => $position, 'status' => $status, 'iv' => $iv, 'dup' => $dup, 'from' => $from, 'to' => $to, 'owner' => $owner,
             'sort' => ($sortKey !== 'added' || $dir !== 'desc') ? $sortKey : '', 'dir' => ($sortKey !== 'added' || $dir !== 'desc') ? $dir : '',
             'per' => $per !== 25 ? $per : '', 'page' => $pageNo > 1 ? $pageNo : ''];
     $x = http_build_query(array_filter(array_merge($cur, $over), fn($v) => $v !== '' && $v !== null));
@@ -137,7 +170,7 @@ $api = url('api/applications.php');
 <div class="dash">
 
 <header class="hero-card slim anim-up">
-  <div class="hero-text"><h1>Applications</h1><p><?= $total ?> <?= $total === 1 ? 'record' : 'records' ?><?= ($q !== '' || $status || $source || $position !== '' || $iv) ? ' match your filters' : ' in total' ?></p></div>
+  <div class="hero-text"><h1>Applications</h1><p id="resultCount" role="status" aria-live="polite"><?= $total ?> <?= $total === 1 ? 'record' : 'records' ?><?= $filtered ? ' match your filters' : ' in total' ?></p></div>
   <div class="hero-actions"><?php if (can('recycle.view')): ?><a class="btn btn-outline-secondary" href="<?= url('pages/recycle-bin.php?tab=applications') ?>"><i class="bi bi-trash3"></i> Recycle bin<?= $binCount ? ' <span class="badge text-bg-secondary">' . $binCount . '</span>' : '' ?></a> <?php endif; ?><?php if (can('applications.export') && $total > 0): ?><a class="btn btn-outline-secondary" href="<?= e($link(['export' => 'csv', 'page' => null])) ?>" title="Download the <?= $total ?> matching application<?= $total === 1 ? '' : 's' ?> as a CSV file for Excel"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Export</a> <?php endif; ?><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appModal" id="addBtn"><i class="bi bi-plus-lg"></i> New application</button></div>
 </header>
 
@@ -145,29 +178,21 @@ $api = url('api/applications.php');
 <div class="dash-alert warn flash-in" role="status"><i class="bi bi-trash3"></i><span><strong>Deleting applications is switched off.</strong> Run <strong>connection/recycle_bin.sql</strong> once to turn on the Recycle bin. Nothing is ever erased by accident: Delete moves items to the bin, where they can be restored.</span></div>
 <?php endif; ?>
 
-<form class="toolbar anim-up" style="--i:1" method="get">
+<form class="toolbar af anim-up" style="--i:1" method="get" id="filterForm">
   <?php if ($status): ?><input type="hidden" name="status" value="<?= e($status) ?>"><?php endif; ?>
   <?php if ($iv): ?><input type="hidden" name="iv" value="<?= e($iv) ?>"><?php endif; ?>
   <?php if ($dup): ?><input type="hidden" name="dup" value="1"><?php endif; ?>
+  <?php if ($owner === 'me'): ?><input type="hidden" name="owner" value="me"><?php endif; ?>
   <?php if ($sortKey !== 'added' || $dir !== 'desc'): ?><input type="hidden" name="sort" value="<?= e($sortKey) ?>"><input type="hidden" name="dir" value="<?= e($dir) ?>"><?php endif; ?>
-  <div class="search"><i class="bi bi-search" aria-hidden="true"></i><input class="form-control" type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, email or position" aria-label="Search"></div>
-  <select class="form-select" name="source" aria-label="Source"><option value="">All sources</option>
-    <option value="public" <?= $source === 'public' ? 'selected' : '' ?>>Public page</option><option value="staff" <?= $source === 'staff' ? 'selected' : '' ?>>Added by staff</option></select>
-    <select class="form-select" name="position" aria-label="Filter by role"><option value="">All roles</option><?php foreach ($posList as $p0): ?><option value="<?= e($p0) ?>" <?= $position === $p0 ? 'selected' : '' ?>><?= e($p0) ?></option><?php endforeach; ?></select>
-  <select class="form-select" name="per" aria-label="Rows per page"><?php foreach ($perOpts as $o0): ?><option value="<?= $o0 ?>" <?= $per === $o0 ? 'selected' : '' ?>><?= $o0 ?> per page</option><?php endforeach; ?></select>
-  <div class="tb-actions"><button class="btn btn-outline-primary"><i class="bi bi-funnel"></i> Filter</button><a class="btn btn-outline-secondary" href="<?= url('pages/applications.php') ?>">Reset</a></div>
-  <nav class="chips" aria-label="Filter by status">
-    <?php
-      $qs0 = fn(string $s) => $link(['status' => $s, 'page' => null]);
-    ?>
-    <a class="chip <?= $status === '' ? 'on' : '' ?>" href="<?= $qs0('') ?>"><span class="dot"></span>All <b><?= $allCount ?></b></a>
-    <?php foreach (STATUSES as $s): ?><a class="chip st-<?= status_slug($s) ?> <?= $status === $s ? 'on' : '' ?>" href="<?= $qs0($s) ?>"><span class="dot"></span><?= e($s) ?> <b><?= $cnt[$s] ?></b></a><?php endforeach; ?>
-  </nav>
-  <div class="quick-views">
-    <?php if (tbl_ready('apptrack_interviews')): ?><a class="chip <?= $iv === 'week' ? 'on' : '' ?>" href="<?= e($link(['iv' => $iv === 'week' ? null : 'week', 'page' => null])) ?>" <?= $iv === 'week' ? 'aria-current="true"' : '' ?>><i class="bi bi-calendar-week" aria-hidden="true"></i> Interviews in the next 7 days</a><?php endif; ?>
-    <a class="chip <?= $dup ? 'on' : '' ?>" href="<?= e($link(['dup' => $dup ? null : '1', 'page' => null])) ?>" <?= $dup ? 'aria-current="true"' : '' ?>><i class="bi bi-people" aria-hidden="true"></i> Possible duplicates</a>
+
+  <div class="af-row">
+    <div class="search"><i class="bi bi-search" aria-hidden="true"></i><input class="form-control" type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, email, phone, role or notes" aria-label="Search applications" aria-describedby="searchHelp"></div>
+    <button class="btn btn-primary af-go" type="submit"><i class="bi bi-search" aria-hidden="true"></i><span> Search</span></button>
+    <button class="btn btn-outline-secondary af-more<?= $moreCount ? ' has-on' : '' ?>" type="button" data-bs-toggle="collapse" data-bs-target="#moreFilters" aria-expanded="<?= $moreCount ? 'true' : 'false' ?>" aria-controls="moreFilters">
+      <i class="bi bi-sliders" aria-hidden="true"></i> More filters<?php if ($moreCount): ?> <span class="badge rounded-pill text-bg-primary"><?= $moreCount ?></span><?php endif; ?>
+    </button>
     <div class="dropdown" id="viewsMenu">
-      <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-bookmark-star" aria-hidden="true"></i> Saved views</button>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-bookmark-star" aria-hidden="true"></i><span class="d-none d-sm-inline"> Saved views</span></button>
       <div class="dropdown-menu dropdown-menu-end p-2 views-menu">
         <ul class="list-unstyled mb-2" id="viewsList"></ul>
         <p class="small text-body-secondary mb-2" id="viewsEmpty">No saved views yet. Set your filters, then name and save them here.</p>
@@ -176,13 +201,61 @@ $api = url('api/applications.php');
       </div>
     </div>
   </div>
+  <p class="visually-hidden" id="searchHelp">Results update as you type. Searches names, email addresses, phone numbers, roles and notes. Type a number like #42 to find an application by its ID.</p>
+
+  <div class="collapse<?= $moreCount ? ' show' : '' ?>" id="moreFilters">
+    <div class="af-more-grid">
+      <div><label class="form-label" for="f-position">Role</label><select class="form-select" id="f-position" name="position"><option value="">All roles</option><?php foreach ($posList as $p0): ?><option value="<?= e($p0) ?>" <?= $position === $p0 ? 'selected' : '' ?>><?= e($p0) ?></option><?php endforeach; ?></select></div>
+      <div><label class="form-label" for="f-source">Came from</label><select class="form-select" id="f-source" name="source"><option value="">Anywhere</option><option value="public" <?= $source === 'public' ? 'selected' : '' ?>>Careers page</option><option value="staff" <?= $source === 'staff' ? 'selected' : '' ?>>Added by staff</option></select></div>
+      <?php if ($ownerOn): ?>
+      <div><label class="form-label" for="f-owner">Owner</label><select class="form-select" id="f-owner" name="owner" <?= $owner === 'me' ? 'disabled title="Showing your applications. Turn off My applications to choose someone else."' : '' ?>><option value="">Anyone</option><option value="none" <?= $owner === 'none' ? 'selected' : '' ?>>Nobody yet</option><?php foreach ($owners as $oid => $on0): ?><option value="<?= $oid ?>" <?= $owner === (string)$oid ? 'selected' : '' ?>><?= e($on0) ?><?= $oid === $myId ? ' (you)' : '' ?></option><?php endforeach; ?></select></div>
+      <?php endif; ?>
+      <fieldset class="af-dates"><legend class="form-label">Applied between</legend>
+        <div class="af-dates-in"><input class="form-control" type="date" name="from" value="<?= e($from) ?>" max="<?= date('Y-m-d') ?>" aria-label="From date"><span aria-hidden="true">and</span><input class="form-control" type="date" name="to" value="<?= e($to) ?>" max="<?= date('Y-m-d') ?>" aria-label="To date"></div>
+      </fieldset>
+      <div><label class="form-label" for="f-per">Rows per page</label><select class="form-select" id="f-per" name="per"><?php foreach ($perOpts as $o0): ?><option value="<?= $o0 ?>" <?= $per === $o0 ? 'selected' : '' ?>><?= $o0 ?></option><?php endforeach; ?></select></div>
+      <div class="af-more-actions"><button class="btn btn-primary" type="submit">Apply filters</button></div>
+    </div>
+  </div>
+
+  <nav class="chips" aria-label="Filter by status">
+    <?php $qs0 = fn(string $s) => $link(['status' => $s, 'page' => null]); ?>
+    <a class="chip <?= $status === '' ? 'on' : '' ?>" href="<?= e($qs0('')) ?>" <?= $status === '' ? 'aria-current="true"' : '' ?>><span class="dot"></span>All <b><?= $allCount ?></b></a>
+    <?php foreach (STATUSES as $s): ?><a class="chip st-<?= status_slug($s) ?> <?= $status === $s ? 'on' : '' ?>" href="<?= e($qs0($s)) ?>" <?= $status === $s ? 'aria-current="true"' : '' ?>><span class="dot"></span><?= e($s) ?> <b><?= $cnt[$s] ?></b></a><?php endforeach; ?>
+  </nav>
+  <div class="quick-views" aria-label="Quick views">
+    <?php if ($ownerOn): ?><a class="chip <?= $owner === 'me' ? 'on' : '' ?>" href="<?= e($link(['owner' => $owner === 'me' ? null : 'me', 'page' => null])) ?>" <?= $owner === 'me' ? 'aria-current="true"' : '' ?>><i class="bi bi-person-check" aria-hidden="true"></i> My applications <b><?= $myCount ?></b></a><?php endif; ?>
+    <?php if (tbl_ready('apptrack_interviews')): ?><a class="chip <?= $iv === 'week' ? 'on' : '' ?>" href="<?= e($link(['iv' => $iv === 'week' ? null : 'week', 'page' => null])) ?>" <?= $iv === 'week' ? 'aria-current="true"' : '' ?>><i class="bi bi-calendar-week" aria-hidden="true"></i> Interviews in the next 7 days</a><?php endif; ?>
+    <a class="chip <?= $dup ? 'on' : '' ?>" href="<?= e($link(['dup' => $dup ? null : '1', 'page' => null])) ?>" <?= $dup ? 'aria-current="true"' : '' ?>><i class="bi bi-people" aria-hidden="true"></i> Possible duplicates</a>
+  </div>
+
+  <?php
+    // What is being filtered, each with its own remove button.
+    $pills = [];
+    if ($q !== '') $pills[] = ['Search: "' . $q . '"', ['q' => null]];
+    if ($position !== '') $pills[] = ['Role: ' . $position, ['position' => null]];
+    if ($source) $pills[] = [$source === 'public' ? 'From the careers page' : 'Added by staff', ['source' => null]];
+    if ($owner === 'none') $pills[] = ['No owner yet', ['owner' => null]];
+    elseif ($owner !== '' && $owner !== 'me') $pills[] = ['Owner: ' . ($owners[(int)$owner] ?? ''), ['owner' => null]];
+    if ($from || $to) $pills[] = ['Applied ' . ($from && $to ? date('M j, Y', strtotime($from)) . ' to ' . date('M j, Y', strtotime($to)) : ($from ? 'since ' . date('M j, Y', strtotime($from)) : 'up to ' . date('M j, Y', strtotime($to)))), ['from' => null, 'to' => null]];
+  ?>
+  <?php if ($pills): ?>
+  <div class="af-pills" aria-label="Active filters">
+    <?php foreach ($pills as [$pl, $off]): ?><a class="af-pill" href="<?= e($link($off + ['page' => null])) ?>"><span><?= e($pl) ?></span><i class="bi bi-x" aria-hidden="true"></i><span class="visually-hidden"> (remove this filter)</span></a><?php endforeach; ?>
+    <?php if ($filtered): ?><a class="af-clear" href="<?= e(url('pages/applications.php')) ?>">Clear all filters</a><?php endif; ?>
+  </div>
+  <?php endif; ?>
 </form>
 
-<div class="bulk-bar d-none" id="bulkBar" role="region" aria-label="Bulk actions" data-api="<?= $api ?>" data-csrf="<?= csrf() ?>">
+<div class="bulk-bar d-none" id="bulkBar" role="region" aria-label="Bulk actions" data-api="<?= $api ?>" data-csrf="<?= csrf() ?>" data-me="<?= $myId ?>">
   <strong id="bulkCount" role="status" aria-live="polite">0 selected</strong>
   <label class="visually-hidden" for="bulkStatus">Change the status of the selected applications to</label>
   <select class="form-select form-select-sm" id="bulkStatus"><option value="">Change status to…</option><?php foreach (STATUSES as $s0): if ($s0 === STATUS_SCHEDULED) continue; if (in_array($s0, ['Shortlisted', 'Accepted', 'Rejected'], true) && !can('applications.decide')) continue; ?><option value="<?= e($s0) ?>"><?= e($s0) ?></option><?php endforeach; ?></select>
   <button type="button" class="btn btn-sm btn-primary" id="bulkApply" disabled>Apply</button>
+  <?php if ($ownerOn): ?>
+  <label class="visually-hidden" for="bulkOwner">Assign the selected applications to</label>
+  <select class="form-select form-select-sm" id="bulkOwner"><option value="">Assign to…</option><option value="<?= $myId ?>">Me</option><?php foreach ($owners as $oid => $on0): if ($oid === $myId) continue; ?><option value="<?= $oid ?>"><?= e($on0) ?></option><?php endforeach; ?><option value="0">Nobody (remove owner)</option></select>
+  <?php endif; ?>
   <?php if (can('applications.delete') && recycle_ready('application')): ?><button type="button" class="btn btn-sm btn-outline-danger" id="bulkDelete"><i class="bi bi-trash3" aria-hidden="true"></i> Move to Recycle bin</button><?php endif; ?>
   <button type="button" class="btn btn-sm btn-link" id="bulkClear">Clear selection</button>
   <small class="text-body-secondary bulk-hint">To schedule an interview, use Edit so you can pick a date.</small>
@@ -197,21 +270,39 @@ $api = url('api/applications.php');
     <tr id="row-<?= $r['id'] ?>" data-detail="1">
       <td class="sel-cell"><input class="form-check-input row-sel" type="checkbox" value="<?= (int)$r['id'] ?>" aria-label="Select <?= e($r['applicant_name']) ?>"></td>
       <td><div class="cell-who"><span class="av st-<?= status_slug($r['status']) ?>"><?= e(strtoupper(mb_substr(trim($r['applicant_name']) ?: '?', 0, 1))) ?></span><div class="min-w-0"><button type="button" class="name name-link" data-bs-toggle="modal" data-bs-target="#detailModal" title="View all details" aria-label="View details for <?= e($r['applicant_name']) ?>"><?= e($r['applicant_name']) ?></button><?= $r['source'] === 'public' ? ' <span class="badge text-bg-light">Web</span>' : '' ?><?php if (!empty($dupMap[(int)$r['id']])): ?> <a class="badge text-bg-warning text-decoration-none" href="<?= e($link(['q' => $r['email'], 'status' => null, 'source' => null, 'position' => $r['position'], 'iv' => null, 'dup' => null, 'page' => null])) ?>" title="<?= (int)$dupMap[(int)$r['id']] ?> other application<?= $dupMap[(int)$r['id']] === 1 ? '' : 's' ?> for this position with the same email or phone. Click to see them."><i class="bi bi-people-fill me-1" aria-hidden="true"></i>Possible duplicate</a><?php endif; ?><?= !empty($r['self_updated_at']) ? ' <span class="badge text-bg-info" title="The applicant updated their own details on ' . e($r['self_updated_at']) . '"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edited by applicant</span>' : '' ?><small class="d-md-none"><?= e($r['position']) ?></small></div></div></td>
-      <td class="d-none d-md-table-cell"><?= e($r['position']) ?></td>
+      <td class="d-none d-md-table-cell"><?= e($r['position']) ?><?php if ($ownerOn): ?><small class="owner-line<?= !empty($r['assigned_to']) && (int)$r['assigned_to'] === $myId ? ' is-me' : '' ?>"><i class="bi bi-person" aria-hidden="true"></i> <?= !empty($r['assigned_to']) ? ((int)$r['assigned_to'] === $myId ? 'You' : e($r['owner_name'])) : '<span class="text-body-secondary">No owner</span>' ?></small><?php endif; ?></td>
       <td class="d-none d-lg-table-cell"><?= e($r['email']) ?><small><?= e($r['phone']) ?></small></td>
       <td><?= badge($r['status']) ?><?php if (!empty($r['interview_at'])): ?><small class="iv-when" title="Interview date and time"><i class="bi bi-calendar-event" aria-hidden="true"></i> <?= e(date('M j, g:i A', strtotime($r['interview_at']))) ?></small><?php endif; ?></td>
       <td class="d-none d-lg-table-cell num small text-body-secondary"><?= e(substr($r['created_at'], 0, 10)) ?></td>
-      <td class="text-end text-nowrap">
-        <?php if (!empty($r['cv_file'])): ?><span class="btn-group" role="group" aria-label="CV for <?= e($r['applicant_name']) ?>"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#cvModal" data-id="<?= $r['id'] ?>" data-name="<?= e($r['applicant_name']) ?>" data-file="<?= e($r['cv_name'] ?: 'resume') ?>" data-ext="<?= e(strtolower(pathinfo((string)$r['cv_file'], PATHINFO_EXTENSION))) ?>" data-view="<?= url('api/cv.php?id=' . $r['id'] . '&view=1') ?>" data-download="<?= url('api/cv.php?id=' . $r['id']) ?>" title="Preview CV or resume" aria-label="Preview CV for <?= e($r['applicant_name']) ?>"><i class="bi bi-eye" aria-hidden="true"></i> CV</button><a class="btn btn-sm btn-outline-secondary" href="<?= url('api/cv.php?id=' . $r['id']) ?>" title="Download CV or resume" aria-label="Download CV for <?= e($r['applicant_name']) ?>"><i class="bi bi-download" aria-hidden="true"></i></a></span><?php endif; ?>
-        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#appModal" data-json="<?= e(json_encode($r)) ?>" aria-label="Edit <?= e($r['applicant_name']) ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</button>
-        <?php if (can('applications.delete') && recycle_ready('application')): ?><button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delModal" data-id="<?= $r['id'] ?>" data-name="<?= e($r['applicant_name']) ?>" aria-label="Move <?= e($r['applicant_name']) ?> to the Recycle bin"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button><?php endif; ?>
+      <td class="text-end text-nowrap row-actions">
+        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#appModal" data-json="<?= e(json_encode($r)) ?>" aria-label="Edit <?= e($r['applicant_name']) ?>"><i class="bi bi-pencil" aria-hidden="true"></i><span class="d-none d-xl-inline"> Edit</span></button>
+        <div class="dropdown d-inline-block">
+          <button type="button" class="btn btn-sm btn-outline-secondary row-more" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="More actions for <?= e($r['applicant_name']) ?>"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#detailModal"><i class="bi bi-person-vcard" aria-hidden="true"></i> View details</button></li>
+            <?php if (!empty($r['cv_file'])): ?>
+            <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#cvModal" data-id="<?= $r['id'] ?>" data-name="<?= e($r['applicant_name']) ?>" data-file="<?= e($r['cv_name'] ?: 'resume') ?>" data-ext="<?= e(strtolower(pathinfo((string)$r['cv_file'], PATHINFO_EXTENSION))) ?>" data-view="<?= url('api/cv.php?id=' . $r['id'] . '&view=1') ?>" data-download="<?= url('api/cv.php?id=' . $r['id']) ?>"><i class="bi bi-eye" aria-hidden="true"></i> Preview CV</button></li>
+            <li><a class="dropdown-item" href="<?= url('api/cv.php?id=' . $r['id']) ?>"><i class="bi bi-download" aria-hidden="true"></i> Download CV</a></li>
+            <?php endif; ?>
+            <?php if ($ownerOn && (int)($r['assigned_to'] ?: 0) !== $myId): ?>
+            <li><button type="button" class="dropdown-item js-assign-me" data-id="<?= (int)$r['id'] ?>"><i class="bi bi-person-check" aria-hidden="true"></i> Assign to me</button></li>
+            <?php endif; ?>
+            <?php if (can('applications.delete') && recycle_ready('application')): ?>
+            <li><hr class="dropdown-divider"></li>
+            <li><button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#delModal" data-id="<?= $r['id'] ?>" data-name="<?= e($r['applicant_name']) ?>"><i class="bi bi-trash3" aria-hidden="true"></i> Move to Recycle bin</button></li>
+            <?php endif; ?>
+          </ul>
+        </div>
       </td>
     </tr>
   <?php endforeach; ?>
-  <?php if (!$rows): ?><tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox"></i><h2>No applications match</h2><p>Try a different search or add a new application.</p></div></td></tr><?php endif; ?>
+  <?php if (!$rows): ?><tr><td colspan="7"><div class="empty-state">
+    <?php if ($filtered): ?><i class="bi bi-search" aria-hidden="true"></i><h2>No applications match these filters</h2><p><?= $owner === 'me' && !$myCount ? 'Nothing is assigned to you yet. Use <strong>Assign to me</strong> in a row\'s menu, or Assign to in the bulk bar.' : 'Try fewer words, a wider date range, or another status.' ?></p><a class="btn btn-outline-primary" href="<?= e(url('pages/applications.php')) ?>">Clear all filters</a>
+    <?php else: ?><i class="bi bi-inbox" aria-hidden="true"></i><h2>No applications yet</h2><p>Applications sent from the careers page appear here. You can also add one yourself.</p><button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appModal"><i class="bi bi-plus-lg" aria-hidden="true"></i> New application</button><?php endif; ?>
+  </div></td></tr><?php endif; ?>
   </tbody>
 </table></div>
-<?php if ($total > 0): $from0 = $offset + 1; $to0 = min($total, $offset + $per); ?>
+<div id="pagerWrap"><?php if ($total > 0): $from0 = $offset + 1; $to0 = min($total, $offset + $per); ?>
 <div class="pager-bar">
   <p class="mb-0 small text-body-secondary" role="status">Showing <b><?= $from0 ?>–<?= $to0 ?></b> of <b><?= $total ?></b></p>
   <?php if ($pages > 1): parse_str((string)parse_url($link(['page' => null]), PHP_URL_QUERY), $keep0); ?>
@@ -226,7 +317,7 @@ $api = url('api/applications.php');
   </form>
   <?php endif; ?>
 </div>
-<?php endif; ?>
+<?php endif; ?></div>
 </section>
 
 </div>
@@ -238,17 +329,20 @@ $api = url('api/applications.php');
     <div class="modal-body">
       <p class="text-body-secondary small">Fields marked <span class="req" aria-hidden="true">*</span> are required.</p>
       <div class="row g-3">
-        <div class="col-md-5"><label class="form-label" for="app-last_name">Last name <span class="req" aria-hidden="true">*</span></label><input class="form-control" id="app-last_name" name="last_name" required maxlength="40" autocomplete="off"></div>
-        <div class="col-8 col-md-5"><label class="form-label" for="app-first_name">First name <span class="req" aria-hidden="true">*</span></label><input class="form-control" id="app-first_name" name="first_name" required maxlength="40" autocomplete="off"></div>
-        <div class="col-4 col-md-2"><label class="form-label" for="app-middle_initial">M.I.<span class="visually-hidden"> (middle initial, optional)</span></label><input class="form-control text-center" id="app-middle_initial" name="middle_initial" maxlength="1" autocomplete="off"></div>
+        <div class="col-md-5"><label class="form-label" for="app-last_name">Last name <span class="req" aria-hidden="true">*</span></label><input class="form-control" id="app-last_name" placeholder="Dela Cruz" name="last_name" required maxlength="40" autocomplete="off"></div>
+        <div class="col-8 col-md-5"><label class="form-label" for="app-first_name">First name <span class="req" aria-hidden="true">*</span></label><input class="form-control" id="app-first_name" placeholder="Juan" name="first_name" required maxlength="40" autocomplete="off"></div>
+        <div class="col-4 col-md-2"><label class="form-label" for="app-middle_initial">M.I.<span class="visually-hidden"> (middle initial, optional)</span></label><input class="form-control text-center" id="app-middle_initial" placeholder="P" name="middle_initial" maxlength="1" autocomplete="off"></div>
 
-        <div class="col-md-6"><label class="form-label" for="app-email">Email <span class="req" aria-hidden="true">*</span></label><input class="form-control" type="email" id="app-email" name="email" required maxlength="150" autocomplete="off"></div>
-        <div class="col-md-6"><label class="form-label" for="app-phone">Phone number</label><input class="form-control" type="tel" id="app-phone" name="phone" inputmode="numeric" pattern="[0-9]{7,15}" title="Numbers only (0-9), 7 to 15 digits" maxlength="15" autocomplete="off" aria-describedby="app-phoneHelp"><div id="app-phoneHelp" class="form-text">Numbers only (0-9). No spaces, dashes or + sign.</div></div>
+        <div class="col-md-6"><label class="form-label" for="app-email">Email <span class="req" aria-hidden="true">*</span></label><input class="form-control" type="email" id="app-email" placeholder="juan.delacruz@gmail.com" name="email" required maxlength="150" autocomplete="off"></div>
+        <div class="col-md-6"><label class="form-label" for="app-phone">Phone number</label><input class="form-control" type="tel" id="app-phone" name="phone" inputmode="numeric" pattern="09[0-9]{9}" minlength="11" maxlength="11" data-ph-mobile title="11 digits starting with 09" placeholder="09171234567" autocomplete="off" aria-describedby="app-phoneHelp"><div id="app-phoneHelp" class="form-text">Mobile number: 11 digits starting with 09.</div></div>
 
         <div class="col-md-6"><label class="form-label" for="app-position">Position <span class="req" aria-hidden="true">*</span></label><select class="form-select" id="app-position" name="position" required><option value="" disabled selected>Choose a position…</option>
           <?php foreach ($jobGroups as $dept => $titles): ?><optgroup label="<?= e($dept) ?>"><?php foreach ($titles as $t): ?><option value="<?= e($t) ?>"><?= e($t) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></div>
         <div class="col-md-6"><label class="form-label" for="app-status">Status</label><select class="form-select" id="app-status" name="status" data-flow="<?= e(json_encode(STATUS_FLOW)) ?>" aria-describedby="app-statusFlowHelp"><?php foreach (STATUSES as $s): ?><option><?= $s ?></option><?php endforeach; ?></select><div id="app-statusFlowHelp" class="form-text d-none">Only the next steps for this application can be chosen.</div><?php if (!can('applications.decide')): ?><div class="form-text">Shortlisting, accepting or rejecting needs <?= e(perm_role_label('applications.decide')) ?> or above.</div><?php endif; ?></div>
 
+        <?php if ($ownerOn): ?>
+        <div class="col-md-6"><label class="form-label" for="app-assigned_to">Owner</label><select class="form-select" id="app-assigned_to" name="assigned_to" aria-describedby="app-ownerHelp"><option value="">Nobody yet</option><option value="<?= $myId ?>" selected>Me (<?= e($owners[$myId] ?? ($_SESSION['user']['name'] ?? '')) ?>)</option><?php foreach ($owners as $oid => $on0): if ($oid === $myId) continue; ?><option value="<?= $oid ?>"><?= e($on0) ?></option><?php endforeach; ?></select><div id="app-ownerHelp" class="form-text">The recruiter who follows this application up. If you choose someone else, they get a notification.</div></div>
+        <?php endif; ?>
         <div class="col-12 d-none" id="dupWarn" role="alert" data-api="<?= url('api/duplicates.php') ?>"></div>
         <div class="col-12 d-none" id="interviewBox"><div class="iv-box">
           <div class="iv-title"><i class="bi bi-calendar-event" aria-hidden="true"></i> Interview details</div>
@@ -273,7 +367,7 @@ $api = url('api/applications.php');
           <div class="file-error bad-note mt-2" role="alert" hidden></div>
         </div>
 
-        <div class="col-12"><label class="form-label" for="app-notes">About the applicant / notes</label><textarea class="form-control" id="app-notes" name="notes" rows="4" maxlength="2000"></textarea></div>
+        <div class="col-12"><label class="form-label" for="app-notes">About the applicant / notes</label><textarea class="form-control" id="app-notes" placeholder="Experience, strengths, or anything the team should know" name="notes" rows="4" maxlength="2000"></textarea></div>
         <div class="col-12"><div class="alert alert-danger form-msg d-none mb-0" aria-live="polite"></div></div>
       </div>
     </div>
@@ -325,8 +419,8 @@ $api = url('api/applications.php');
   <div class="modal-body"><div class="row g-3">
     <div class="col-md-5"><label class="form-label" for="emTemplate">Template</label><select class="form-select" id="emTemplate"><?php foreach (email_template_list() as $c0 => $n0): ?><option value="<?= e($c0) ?>"><?= e($n0) ?></option><?php endforeach; ?></select></div>
     <div class="col-md-7"><label class="form-label" for="emTo">To</label><input class="form-control" id="emTo" readonly></div>
-    <div class="col-12"><label class="form-label" for="emSubject">Subject</label><input class="form-control" id="emSubject" maxlength="200"></div>
-    <div class="col-12"><label class="form-label" for="emBody">Message</label><textarea class="form-control" id="emBody" rows="14"></textarea></div>
+    <div class="col-12"><label class="form-label" for="emSubject">Subject</label><input class="form-control" id="emSubject" placeholder="Subject line" maxlength="200"></div>
+    <div class="col-12"><label class="form-label" for="emBody">Message</label><textarea class="form-control" id="emBody" placeholder="Write your message to the applicant" rows="14"></textarea></div>
     <div class="col-12"><div class="alert alert-warning mb-0 d-none" id="emWarn" role="alert"></div><div class="alert alert-danger mb-0 d-none" id="emErr" role="alert"></div></div>
   </div></div>
   <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-outline-primary" id="emCopy"><i class="bi bi-clipboard" aria-hidden="true"></i> Copy</button><button type="button" class="btn btn-primary" id="emOpen"><i class="bi bi-envelope-arrow-up" aria-hidden="true"></i> Open in email app</button></div>

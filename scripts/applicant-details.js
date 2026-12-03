@@ -317,7 +317,7 @@
   // Clicking anywhere on a row opens it, except on its own buttons and links.
   document.addEventListener('click', ev => {
     const tr = ev.target.closest('tr[data-detail]');
-    if (!tr || ev.target.closest('a, button, .btn-group')) return;
+    if (!tr || ev.target.closest('a, button, .btn-group, .dropdown, .dropdown-menu')) return;
     const link = tr.querySelector('.name-link');
     if (link) link.click();
   });
@@ -372,7 +372,8 @@
     grid.append(card('Application', 'briefcase', [
       ['Position', a.position],
       ['Applicant no.', '#' + a.id],
-      ['Source', a.source === 'public' ? 'Public careers page' : 'Added by staff' + (a.created_by_name ? ' (' + a.created_by_name + ')' : '')]
+      ['Source', a.source === 'public' ? 'Public careers page' : 'Added by staff' + (a.created_by_name ? ' (' + a.created_by_name + ')' : '')],
+      ...('owner_name' in a ? [['Owner', a.owner_name || 'Nobody yet']] : [])
     ]));
 
     // Interview card (only while one is scheduled)
