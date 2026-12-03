@@ -1,5 +1,4 @@
-// "Check my application" pop-up: step 1 checks the secret key; step 2 shows where the application is and,
-// while the key is still valid, lets the applicant change their details.
+// "Request help" pop-up: step 1 checks the secret key, step 2 lets the applicant change their application.
 // (These forms use data-endpoint, not data-api, so the generic crud.js handler leaves them alone.)
 (() => {
   const modal = document.getElementById('helpModal');
@@ -54,29 +53,6 @@
   drop.addEventListener('drop', e => { if (e.dataTransfer.files.length) { cv.files = e.dataTransfer.files; refreshCv(); } });
   const showCv = name => { const p = editForm.querySelector('.js-cv-current'); p.hidden = !name; p.querySelector('strong').textContent = name || ''; };
 
-  // Status steps: Received, Reviewed, Interview, Decision
-  const ICONS = { done: 'bi-check-lg', current: 'bi-arrow-right-short', upcoming: '', skipped: 'bi-dash' };
-  const STATE_WORDS = { done: 'Done', current: 'Now', upcoming: 'Next', skipped: 'Not needed' };
-  const renderTrack = p => {
-    const list = editForm.querySelector('.js-track-steps'), sum = editForm.querySelector('.js-track-summary');
-    list.replaceChildren(); sum.textContent = p ? p.summary : '';
-    (p ? p.steps : []).forEach(st => {
-      const li = document.createElement('li'); li.className = 'ap-step is-' + st.state;
-      if (st.state === 'current') li.setAttribute('aria-current', 'step');
-      const dot = document.createElement('span'); dot.className = 'ap-dot'; dot.setAttribute('aria-hidden', 'true');
-      if (ICONS[st.state]) dot.innerHTML = '<i class="bi ' + ICONS[st.state] + '"></i>';
-      const body = document.createElement('div'); body.className = 'ap-step-body';
-      const top = document.createElement('div'); top.className = 'ap-step-top';
-      const t = document.createElement('strong'); t.textContent = st.title;
-      const sr = document.createElement('span'); sr.className = 'visually-hidden'; sr.textContent = ' (' + STATE_WORDS[st.state] + ')';
-      t.append(sr); top.append(t);
-      if (st.date) { const d = document.createElement('span'); d.className = 'ap-step-date'; d.textContent = st.date; top.append(d); }
-      body.append(top);
-      if (st.text) { const x = document.createElement('p'); x.textContent = st.text; body.append(x); }
-      li.append(dot, body); list.append(li);
-    });
-  };
-
   // Fresh start every time the pop-up opens
   modal.addEventListener('show.bs.modal', () => {
     keyForm.reset(); editForm.reset(); refreshCv(); clear(keyMsg); clear(editMsg);
@@ -93,18 +69,10 @@
     try {
       const data = await post(keyForm);
       if (!data.ok) { say(keyMsg, data.message || 'That key did not work.', 'danger'); return; }
-      renderTrack(data.progress);
-      const a = data.application, f = editForm.elements, canEdit = data.can_edit !== false;
-      editForm.querySelector('.js-position').textContent = a.position ? 'Applied for ' + a.position : '';
-      editForm.querySelector('.js-edit-head').hidden = !canEdit;
-      editForm.querySelector('.js-edit-fields').hidden = !canEdit;
-      editForm.querySelector('.js-readonly').hidden = canEdit;
-      editForm.querySelector('.js-save').hidden = !canEdit;
-      editForm.querySelector('.js-expired-on').textContent = canEdit ? '' : data.expires;
-      if (!canEdit) { f.secret_key.value = ''; keyForm.hidden = true; editForm.hidden = false; document.getElementById('helpEditTitle').focus(); return; }
+      const a = data.application, f = editForm.elements;
       f.secret_key.value = keyInput.value.trim();
       f.last_name.value = a.last_name || ''; f.first_name.value = a.first_name || ''; f.middle_initial.value = a.middle_initial || '';
-      f.email.value = a.email; f.phone.value = window.phMobileClean ? window.phMobileClean(a.phone || '') : (a.phone || '').replace(/\D/g, ''); f.phone.dispatchEvent(new Event('input', { bubbles: true })); f.notes.value = a.notes || '';   // older numbers (+63..., with spaces or dashes) are shown as 09XXXXXXXXX
+      f.email.value = a.email; f.phone.value = (a.phone || '').replace(/\D/g, ''); f.notes.value = a.notes || '';   // older phone numbers with spaces or dashes are shown as digits only
       if (![...f.position.options].some(o => o.value === a.position)) f.position.add(new Option(a.position, a.position));   // a role that is no longer listed
       f.position.value = a.position;
       showCv(a.cv_name); editForm.querySelector('.js-expires').textContent = data.expires;
@@ -119,7 +87,6 @@
   // Step 2: save the changes
   editForm.addEventListener('submit', async ev => {
     ev.preventDefault();
-    if (editForm.querySelector('.js-save').hidden) return;   // read-only (expired key)
     if (!editForm.reportValidity()) return;
     busy(editForm, true, 'Saving…'); clear(editMsg);
     try {

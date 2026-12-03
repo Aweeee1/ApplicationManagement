@@ -666,25 +666,30 @@ font-size:<?= e($prefs['size']) ?>%"
     class="<?= !empty($fullWidth) ? '' : 'container-xl py-4' ?>">
 
     <?php if (!empty($_SESSION['flash'])):
+
         [$ft, $fm] = $_SESSION['flash'];
+
         unset($_SESSION['flash']);
+
     ?>
-        <?php if ($user): // signed in: the result of an action shows as a message in the corner ?>
-            <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false">
-                <div class="app-toast is-<?= e($ft) ?> flash-in" role="<?= in_array($ft, ['danger', 'warning'], true) ? 'alert' : 'status' ?>" data-auto="<?= in_array($ft, ['danger', 'warning'], true) ? '0' : '1' ?>">
-                    <i class="bi bi-<?= ['success' => 'check-circle-fill', 'danger' => 'exclamation-octagon-fill', 'warning' => 'exclamation-triangle-fill'][$ft] ?? 'info-circle-fill' ?>" aria-hidden="true"></i>
-                    <span class="app-toast-text"><?= e($fm) ?></span>
-                    <button type="button" class="btn-close" aria-label="Close message"></button>
-                </div>
-            </div>
-        <?php else: ?>
+
         <div class="<?= !empty($fullWidth) ? 'container-xl pt-3' : '' ?>">
-            <div class="alert alert-<?= e($ft) ?> alert-dismissible fade show flash-in" role="alert">
+
+            <div
+                class="alert alert-<?= e($ft) ?> alert-dismissible fade show flash-in"
+                role="alert">
+
                 <?= e($fm) ?>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close message"></button>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close message">
+                </button>
+
             </div>
+
         </div>
-        <?php endif; ?>
-    <?php elseif ($user): ?>
-        <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
     <?php endif; ?>

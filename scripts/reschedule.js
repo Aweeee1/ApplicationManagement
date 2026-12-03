@@ -10,7 +10,7 @@
   const mode = document.getElementById('rs-mode');
   const whereLabel = document.getElementById('rsWhereLabel');
   const where = document.getElementById('rs-where');
-  const WHERE = { in_person: ['Location', 'Room or address'], phone: ['Phone number to call', 'Number the interviewer will call'], video: ['Meeting link', 'https://…'] };
+  const WHERE = { in_person: ['Location', 'HR office, ground floor'], phone: ['Phone number to call', '09171234567'], video: ['Meeting link', 'https://meet.google.com/abc-defg-hij'] };
 
   // ---- Calendar picker (flatpickr, the same one the Edit window uses). Loaded on first use, because the
   // Calendar page does not load it. If it cannot load, the browser's own date-and-time field is used instead.

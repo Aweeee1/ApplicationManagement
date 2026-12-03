@@ -187,11 +187,11 @@ include __DIR__ . '/../components/header.php';
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <div class="mb-3"><label class="form-label" for="user-name">Full name</label><input class="form-control" id="user-name" placeholder="Juan P. Dela Cruz" name="name" maxlength="100" required></div>
-        <div class="mb-3"><label class="form-label" for="user-email">Email</label><input class="form-control" type="email" id="user-email" placeholder="name@larosenoire.com" name="email" maxlength="150" required></div>
+        <div class="mb-3"><label class="form-label" for="user-name">Full name</label><input class="form-control" id="user-name" name="name" maxlength="100" required></div>
+        <div class="mb-3"><label class="form-label" for="user-email">Email</label><input class="form-control" type="email" id="user-email" name="email" maxlength="150" required></div>
         <div class="mb-3"><label class="form-label" for="user-role">Role</label><select class="form-select" id="user-role" name="role"><?php foreach (assignable_roles() as $rk): ?><option value="<?= e($rk) ?>"><?= e(role_label($rk)) ?></option><?php endforeach; ?></select></div>
         <div class="mb-3"><label class="form-label" for="user-status">Status</label><select class="form-select" id="user-status" name="status"><option value="active">Active</option><option value="pending">Pending</option><option value="disabled">Disabled</option></select></div>
-        <div class="mb-3"><label class="form-label" for="user-password">Password</label><input class="form-control" type="password" id="user-password" placeholder="At least <?= MIN_PASSWORD ?> characters" name="password" minlength="<?= MIN_PASSWORD ?>" autocomplete="new-password"><div class="form-text js-pw-hint" data-new="Required for a new account." data-edit="Leave blank to keep the current password."></div></div>
+        <div class="mb-3"><label class="form-label" for="user-password">Password</label><input class="form-control" type="password" id="user-password" name="password" minlength="<?= MIN_PASSWORD ?>" autocomplete="new-password"><div class="form-text js-pw-hint" data-new="Required for a new account." data-edit="Leave blank to keep the current password."></div></div>
         <div class="alert alert-danger form-msg d-none mb-0"></div>
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save user</button></div>

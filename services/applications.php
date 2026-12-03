@@ -1,9 +1,8 @@
 <?php
 // Shared validation for staff CRUD and the public application form.
-// $strict = false (staff screens): one free-text "applicant_name".
-// Both: the phone number is optional, but when given it must be a mobile number, 11 digits starting with 09.
+// $strict = false (staff screens): one free-text "applicant_name", phone up to 40 characters.
 // $strict = true  (public form and "Request help"): last name, first name and middle initial are sent separately,
-//                  and applicant_name is built from the three name parts.
+//                  the phone number must be digits only (7-15), and applicant_name is built from the three name parts.
 // Returns [cleaned fields, list of friendly problems]. The cleaned fields always include applicant_name, last_name,
 // first_name and middle_initial (the last three are null when not used).
 function clean_application(array $in, bool $strict = false): array {
@@ -14,7 +13,7 @@ function clean_application(array $in, bool $strict = false): array {
         'first_name'     => null,
         'middle_initial' => null,
         'email'          => trim((string)($in['email'] ?? '')),
-        'phone'          => phone_normalize(trim((string)($in['phone'] ?? ''))),
+        'phone'          => trim((string)($in['phone'] ?? '')),
         'position'       => trim((string)($in['position'] ?? '')),
         'status'         => $in['status'] ?? 'Pending',
         'notes'          => trim((string)($in['notes'] ?? '')),
@@ -33,10 +32,11 @@ function clean_application(array $in, bool $strict = false): array {
         $f['first_name']     = $first;
         $f['middle_initial'] = $mi !== '' ? $mi : null;
         $f['applicant_name'] = $first . ($mi !== '' ? " $mi." : '') . ' ' . $last;   // same format as account sign-up
-        if ($f['phone'] !== '' && !phone_ok($f['phone'])) $err[] = 'Please enter your mobile number as ' . PHONE_RULE_TEXT . '.';
+        if ($f['phone'] !== '' && (!ctype_digit($f['phone']) || strlen($f['phone']) < 7 || strlen($f['phone']) > 15))
+            $err[] = 'Please enter your phone number using digits only (0-9), 7 to 15 digits long. Do not use spaces, dashes or a + sign.';
     } else {
         if ($f['applicant_name'] === '' || mb_strlen($f['applicant_name']) > 120) $err[] = 'Enter the applicant name (up to 120 characters).';
-        if ($f['phone'] !== '' && !phone_ok($f['phone'])) $err[] = 'Enter the mobile number as ' . PHONE_RULE_TEXT . '.';
+        if (mb_strlen($f['phone']) > 40) $err[] = 'Phone number is too long.';
     }
 
     if (!filter_var($f['email'], FILTER_VALIDATE_EMAIL) || strlen($f['email']) > 150) $err[] = 'Enter a valid email address.';

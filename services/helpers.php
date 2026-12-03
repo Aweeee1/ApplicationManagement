@@ -1,14 +1,4 @@
 <?php
-// Contact numbers are Philippine mobile numbers: 11 digits starting with 09 (for example 09171234567).
-// phone_normalize() also turns +63 917 123 4567, 63-917-123-4567 or 0917 123 4567 into 09171234567.
-const PHONE_RULE_TEXT = '11 digits starting with 09, for example 09171234567';
-function phone_normalize(string $p): string {
-    $d = preg_replace('/\D/', '', $p);
-    if (strlen($d) === 12 && str_starts_with($d, '639')) $d = '0' . substr($d, 2);   // +63 917... -> 0917...
-    elseif (strlen($d) === 10 && str_starts_with($d, '9')) $d = '0' . $d;              // 917... -> 0917...
-    return $d;
-}
-function phone_ok(string $p): bool { return (bool)preg_match('/^09\d{9}$/', $p); }
 function e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function url(string $path = ''): string { return BASE_URL . '/' . ltrim($path, '/'); }
 function redirect(string $to) { header('Location: ' . $to); exit; }

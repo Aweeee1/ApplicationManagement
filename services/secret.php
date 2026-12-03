@@ -24,13 +24,11 @@ function secret_find(string $key): array {
 
 // For the public APIs: returns the application the key belongs to, or stops with a friendly error.
 // Wrong guesses are counted per device, so the key cannot be guessed by trying many.
-// With $allowExpired, an expired key still opens the application (used for read-only status checks):
-// the returned row then has key_valid = 0.
-function secret_require(string $key, bool $allowExpired = false): array {
+function secret_require(string $key): array {
     if ($w = throttle_wait('key-ip', client_ip(), 10, 15))
         json_out(['ok' => false, 'message' => 'Too many wrong keys. For safety, please try again in ' . wait_text($w) . '.'], 429);
     [$app, $state] = secret_find($key);
-    if ($state === 'ok' || ($state === 'expired' && $allowExpired)) return $app;
+    if ($state === 'ok') return $app;
     throttle_hit('key-ip', client_ip());
     if ($state === 'expired') json_out(['ok' => false, 'message' => 'This secret key expired on ' . $app['key_expires'] . '. Keys work for ' . SECRET_KEY_DAYS . ' days after applying. Please contact us if you still need to change something.'], 403);
     json_out(['ok' => false, 'message' => 'That secret key is not right. Check it and try again. A key looks like ABCD-EFGH-JKLM-NPQR.'], 403);

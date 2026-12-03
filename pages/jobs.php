@@ -254,7 +254,7 @@ $api = url('api/jobs.php');
       </div>
       <div class="modal-body">
         <div class="row g-3">
-          <div class="col-md-8"><label class="form-label" for="job-title">Role title <span class="req">*</span></label><input class="form-control" id="job-title" placeholder="QC Inspector" name="title" required maxlength="120"></div>
+          <div class="col-md-8"><label class="form-label" for="job-title">Role title <span class="req">*</span></label><input class="form-control" id="job-title" name="title" required maxlength="120"></div>
           <div class="col-md-4"><?php job_dropdown('department', 'Department', $deptChoices, 'Choose a department', 80, 'Type the department'); ?></div>
           <div class="col-md-6"><label class="form-label" for="job-employment_type">Job type</label><select class="form-select" id="job-employment_type" name="employment_type"><?php foreach (JOB_TYPES as $t): ?><option><?= e($t) ?></option><?php endforeach; ?></select></div>
           <div class="col-md-6"><label class="form-label" for="job-status">Status</label><select class="form-select" id="job-status" name="status"><option value="draft" selected>Draft (not public)</option><option value="open">Open (on the careers page)</option><option value="closed">Closed</option></select></div>
@@ -268,10 +268,10 @@ $api = url('api/jobs.php');
               <button type="button" class="btn btn-outline-secondary" data-clear-date="job-closes_at" title="Clear the date" aria-label="Clear the closing date"><i class="bi bi-x-lg"></i></button>
             </div>
             <div class="form-text">Optional. After this day the role comes down by itself.</div></div>
-          <div class="col-12"><label class="form-label" for="job-summary">Summary</label><textarea class="form-control" id="job-summary" placeholder="One or two lines shown on the role card" name="summary" rows="2" maxlength="1000"></textarea><div class="form-text">The short text on the role card. Required before a role can be opened.</div></div>
-          <div class="col-12"><label class="form-label" for="job-about">About the role</label><textarea class="form-control" id="job-about" placeholder="What the job involves, who it reports to, and what a typical day looks like" name="about" rows="4" maxlength="8000"></textarea></div>
-          <div class="col-md-6"><label class="form-label" for="job-responsibilities">Responsibilities</label><textarea class="form-control" id="job-responsibilities" placeholder="Inspect incoming materials&#10;Record results accurately" name="responsibilities" rows="6"></textarea><div class="form-text">One item per line.</div></div>
-          <div class="col-md-6"><label class="form-label" for="job-qualifications">Qualifications</label><textarea class="form-control" id="job-qualifications" placeholder="Food safety training&#10;Attention to detail" name="qualifications" rows="6"></textarea><div class="form-text">One item per line.</div></div>
+          <div class="col-12"><label class="form-label" for="job-summary">Summary</label><textarea class="form-control" id="job-summary" name="summary" rows="2" maxlength="1000"></textarea><div class="form-text">The short text on the role card. Required before a role can be opened.</div></div>
+          <div class="col-12"><label class="form-label" for="job-about">About the role</label><textarea class="form-control" id="job-about" name="about" rows="4" maxlength="8000"></textarea></div>
+          <div class="col-md-6"><label class="form-label" for="job-responsibilities">Responsibilities</label><textarea class="form-control" id="job-responsibilities" name="responsibilities" rows="6"></textarea><div class="form-text">One item per line.</div></div>
+          <div class="col-md-6"><label class="form-label" for="job-qualifications">Qualifications</label><textarea class="form-control" id="job-qualifications" name="qualifications" rows="6"></textarea><div class="form-text">One item per line.</div></div>
           <div class="col-12"><label class="form-label" for="job-slug">Link name</label><input class="form-control" id="job-slug" name="slug" maxlength="80" autocomplete="off" placeholder="Leave blank to build it from the title"><div class="form-text">Used in the shareable link (careers page address, then #job-link-name). Changing it breaks links that were already shared.</div></div>
           <div class="col-12"><div class="alert alert-danger form-msg d-none mb-0"></div></div>
         </div>

@@ -127,41 +127,11 @@
 
   search.addEventListener('input', filter);
 
-  // Open the role named in the link (also when the address changes, e.g. from "Other roles you might like").
-  const openFromHash = open => {
-    const id = decodeURIComponent(location.hash).replace('#job-', '');
-    if (!id || !cards.some(c => c.dataset.job === id)) return false;
-    const card = cards.find(c => c.dataset.job === id);
-    if (card && card.closest('li').hidden) {   // hidden by the current search or department: show everything again
-      search.value = ''; const all = chips.find(ch => ch.dataset.dept === 'All'); if (all) all.click(); else filter();
-    }
-    select(id, open);
-    return true;
-  };
-  openFromHash(false);
+  // Open the role named in the link.
+  const hash = decodeURIComponent(location.hash).replace('#job-', '');
 
-  root.addEventListener('click', ev => {
-    const a = ev.target.closest('.js-goto-role');
-    if (!a) return;
-    ev.preventDefault();
-    history.replaceState(null, '', '#job-' + a.dataset.job);
-    openFromHash(true);
-    const card = cards.find(c => c.dataset.job === a.dataset.job);
-    if (!mobile.matches) {
-      panel.scrollTop = 0;
-      const d = document.getElementById('detail-' + a.dataset.job);
-      if (d) { d.setAttribute('tabindex', '-1'); d.focus({ preventScroll: true }); }
-      if (card) card.scrollIntoView({ block: 'nearest' });
-      panel.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    }
-  });
-
-  // Share button: uses the phone's or computer's own share sheet where there is one.
-  if (navigator.share) {
-    root.querySelectorAll('.js-native-share').forEach(b => {
-      b.hidden = false;
-      b.addEventListener('click', () => navigator.share({ title: b.dataset.title, url: b.dataset.url }).catch(() => {}));
-    });
+  if (hash && cards.some(c => c.dataset.job === hash)) {
+    select(hash, false);
   }
 
   // Application modal.
@@ -285,22 +255,6 @@
     revealBtn.focus();
   });
 
-  // The three parts of the form get a tick once their required fields are filled in correctly.
-  const secs = [...applyForm.querySelectorAll('.ap-sec')];
-  const markSections = () => {
-    secs.forEach(sec => {
-      const fields = [];
-      for (let el = sec.nextElementSibling; el && !el.classList.contains('ap-sec'); el = el.nextElementSibling)
-        fields.push(...el.querySelectorAll('input:not([type=hidden]), select, textarea'));
-      const req = fields.filter(f => f.required);
-      const ok = req.length ? req.every(f => f.checkValidity()) : fields.some(f => f.value.trim() !== '');
-      sec.classList.toggle('is-done', ok);
-    });
-  };
-  applyForm.addEventListener('input', markSections);
-  applyForm.addEventListener('change', markSections);
-  applyForm.addEventListener('reset', () => setTimeout(markSections));
-
   // Applicant confirmation.
   keySavedBox.addEventListener('change', () => {
     keyDoneBtn.disabled = !keySavedBox.checked;
@@ -341,8 +295,7 @@
       'Secret key: ' + keyData.secret_key + '\r\n' +
       'Role: ' + keyData.position + '\r\n' +
       'Valid until: ' + keyData.expires + '\r\n\r\n' +
-      'Keep this safe. Use it with the Check my application button on the careers page to see your progress.\r\n' +
-      'Until the date above, it also lets you change your details.\r\n';
+      'Keep this safe. Use it with the Request help button on the careers page to change your application.\r\n';
 
     const a = document.createElement('a');
 

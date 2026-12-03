@@ -28,19 +28,6 @@ if (session_status() === PHP_SESSION_NONE) {
 
 security_headers();
 
-// Pages (not the JSON APIs): an unexpected error shows a friendly page instead of a PHP error, and is logged.
-if (!defined('IS_API')) {
-    set_exception_handler(function (Throwable $e) {
-        error_log('Page error on ' . ($_SERVER['REQUEST_URI'] ?? '?') . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
-        require_once __DIR__ . '/../components/error-page.php';
-        $db = $e instanceof PDOException || $e->getPrevious() instanceof PDOException;
-        render_error_page(500, $db ? 'We cannot reach the database right now' : 'Something went wrong on our side',
-            $db ? 'The page needs the database, which did not answer. Please try again in a minute. If it keeps happening, check that the database server is running.'
-                : 'The page could not be shown just now. Please try again in a moment. If it keeps happening, tell the system administrator what you were doing.',
-            !empty($_SESSION['user']));
-    });
-}
-
 /**
  * Check if current user is an administrator
  */

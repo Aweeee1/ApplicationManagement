@@ -5,7 +5,6 @@ require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../services/applications.php';
 require_once __DIR__ . '/../services/tracking.php';
 require_once __DIR__ . '/../services/documents.php';
-require_once __DIR__ . '/../services/owners.php';
 require_once __DIR__ . '/../connection/jobs.php';
 // Safety net for an older connection/jobs.php that has no job_titles().
 if (!function_exists('job_titles')) {
@@ -37,38 +36,11 @@ if ($action === 'delete') {
 }
 
 // ---- Bulk actions (several applications at once, from the checkboxes on the list) ----
-if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
+if (in_array($action, ['bulk_status', 'bulk_delete'], true)) {
     $ids = array_values(array_unique(array_filter(array_map('intval', preg_split('/[,\s]+/', (string)($_POST['ids'] ?? ''), -1, PREG_SPLIT_NO_EMPTY)), fn($n) => $n > 0)));
     if (!$ids) json_out(['ok' => false, 'message' => 'Select at least one application first.'], 422);
     if (count($ids) > 100) json_out(['ok' => false, 'message' => 'Select 100 applications or fewer at a time.'], 422);
     $in = implode(',', array_fill(0, count($ids), '?'));
-
-    if ($action === 'bulk_assign') {
-        if (!owner_ready()) json_out(['ok' => false, 'message' => 'Assigning owners is switched off until connection/assignments_update.sql has been run in SSMS.'], 500);
-        [$owner, $problem] = owner_clean($_POST['owner'] ?? '');
-        if ($problem) json_out(['ok' => false, 'message' => $problem], 422);
-        $st = $pdo->prepare("SELECT id, applicant_name, position, assigned_to FROM dbo.apptrack_applications WHERE id IN ($in)" . rb_and('application'));
-        $st->execute($ids);
-        $found = $st->fetchAll();
-        if (!$found) json_out(['ok' => false, 'message' => 'Those applications were not found. Refresh the page and try again.'], 404);
-        $move = array_values(array_filter($found, fn($r0) => (int)$r0['assigned_to'] !== (int)$owner));
-        if ($move) {
-            $mids = array_map(fn($r0) => (int)$r0['id'], $move);
-            $pdo->prepare('UPDATE dbo.apptrack_applications SET assigned_to = ? WHERE id IN (' . implode(',', array_fill(0, count($mids), '?')) . ')')
-                ->execute(array_merge([$owner], $mids));
-            audit('Assigned applications (bulk)', count($mids) . ' to ' . ($owner ? owner_name($owner) . " (#$owner)" : 'nobody') . ': ' . id_list($mids));
-            if ($owner && $owner !== (int)($_SESSION['user']['id'] ?? 0)) {
-                $n0 = count($move);
-                notify_user($owner, (int)$move[0]['id'], 'application_assigned', $n0 === 1 ? 'Application assigned to you' : $n0 . ' applications assigned to you',
-                    $n0 === 1 ? $move[0]['applicant_name'] . ' (' . $move[0]['position'] . ') is now yours to follow up.'
-                              : 'Including ' . implode(', ', array_slice(array_column($move, 'applicant_name'), 0, 3)) . ($n0 > 3 ? ' and ' . ($n0 - 3) . ' more' : '') . '. Open "My applications" to see them.');
-            }
-        }
-        $n = count($move);
-        $who = $owner ? (($owner === (int)($_SESSION['user']['id'] ?? 0)) ? 'you' : owner_name($owner)) : 'nobody';
-        flash($n ? 'success' : 'info', $n ? $n . ($n === 1 ? ' application is' : ' applications are') . ' now assigned to ' . $who . '.' : 'Nothing to change: the selected applications are already assigned to ' . $who . '.');
-        json_out(['ok' => true, 'count' => $n]);
-    }
 
     if ($action === 'bulk_delete') {
         if (!can('applications.delete')) json_out(['ok' => false, 'message' => 'Deleting applications needs ' . perm_role_label('applications.delete') . ' or above.'], 403);
@@ -146,7 +118,7 @@ if (!in_array($action, ['create', 'update'], true)) json_out(['ok' => false, 'me
 $roles = job_titles();
 $existing = null;
 if ($action === 'update') {
-    $cur = $pdo->prepare('SELECT position, status, source, cv_file, cv_name' . (owner_ready() ? ', assigned_to' : '') . ' FROM dbo.apptrack_applications WHERE id = ?' . rb_and('application'));
+    $cur = $pdo->prepare('SELECT position, status, source, cv_file, cv_name FROM dbo.apptrack_applications WHERE id = ?' . rb_and('application'));
     $cur->execute([$id]);
     $existing = $cur->fetch();
     if (!$existing) json_out(['ok' => false, 'message' => 'Application not found.'], 404);
@@ -170,11 +142,6 @@ if (tbl_ready('apptrack_interviews')) {
         $err = array_merge($err, $ivErr);
     }
 }
-// Owner (the recruiter looking after it). Left as it is when the form does not send the field.
-$ownerOn = owner_ready() && array_key_exists('assigned_to', $_POST);
-$oldOwner = isset($existing['assigned_to']) ? (int)$existing['assigned_to'] : null;
-$owner = $oldOwner;
-if ($ownerOn) { [$owner, $ownerErr] = owner_clean($_POST['assigned_to'], $oldOwner); if ($ownerErr) $err[] = $ownerErr; }
 if ($err) json_out(['ok' => false, 'message' => implode(' ', $err)], 422);
 $statusNote = trim((string)($_POST['status_note'] ?? ''));
 if (mb_strlen($statusNote) > 500) json_out(['ok' => false, 'message' => 'The status note is too long (500 characters max).'], 422);
@@ -203,11 +170,10 @@ if ($hasUpload) {
 // if any step fails, none of them is saved (and a newly uploaded CV is removed again).
 try {
     if ($action === 'create') {
-        $newId = db_tx(function (PDO $pdo) use ($f, $cvFile, $cvName, $statusNote, $iv, $newCv, $ownerOn, $owner) {
+        $newId = db_tx(function (PDO $pdo) use ($f, $cvFile, $cvName, $statusNote, $iv, $newCv) {
             $pdo->prepare("INSERT INTO dbo.apptrack_applications (applicant_name,last_name,first_name,middle_initial,email,phone,position,status,notes,source,cv_file,cv_name,created_by) VALUES (?,?,?,?,?,?,?,?,?,'staff',?,?,?)")
                 ->execute([$f['applicant_name'], $f['last_name'], $f['first_name'], $f['middle_initial'], $f['email'], $f['phone'], $f['position'], $f['status'], $f['notes'], $cvFile, $cvName, $_SESSION['user']['id']]);
             $newId = (int)$pdo->lastInsertId();
-            if ($ownerOn && $owner) $pdo->prepare('UPDATE dbo.apptrack_applications SET assigned_to = ? WHERE id = ?')->execute([$owner, $newId]);
             job_link_application($newId, $f['position']);
             status_log($newId, null, $f['status'], $statusNote !== '' ? $statusNote : 'Added by staff');
             interview_apply($newId, $f['status'], $iv, null);
@@ -215,10 +181,9 @@ try {
             return $newId;
         });
     } else {
-        db_tx(function (PDO $pdo) use ($f, $cvFile, $cvName, $statusNote, $iv, $curIv, $existing, $id, $newCv, $ownerOn, $owner) {
+        db_tx(function (PDO $pdo) use ($f, $cvFile, $cvName, $statusNote, $iv, $curIv, $existing, $id, $newCv) {
             $pdo->prepare('UPDATE dbo.apptrack_applications SET applicant_name=?, last_name=?, first_name=?, middle_initial=?, email=?, phone=?, position=?, status=?, notes=?, cv_file=?, cv_name=? WHERE id=?')
                 ->execute([$f['applicant_name'], $f['last_name'], $f['first_name'], $f['middle_initial'], $f['email'], $f['phone'], $f['position'], $f['status'], $f['notes'], $cvFile, $cvName, $id]);
-            if ($ownerOn) $pdo->prepare('UPDATE dbo.apptrack_applications SET assigned_to = ? WHERE id = ?')->execute([$owner, $id]);
             job_link_application($id, $f['position']);
             if (($existing['status'] ?? '') !== $f['status']) status_log($id, $existing['status'] ?? null, $f['status'], $statusNote);
             interview_apply($id, $f['status'], $iv, $curIv);
@@ -236,15 +201,13 @@ try {
 // Saved. Files and the audit log are handled only after the database change is final.
 // Interviewers hear about interviews assigned to them, changed, moved to someone else, or called off.
 interview_notify($action === 'create' ? $newId : $id, $f['applicant_name'], (string)$f['position'], $curIv, $iv, $f['status']);
-if ($ownerOn) owner_notify($action === 'create' ? $newId : $id, $action === 'create' ? null : $oldOwner, $owner, $f['applicant_name'], (string)$f['position']);
 
 if ($action === 'create') {
     audit('Created application', "#$newId {$f['applicant_name']} ({$f['position']})" . ($newCv ? ' + CV' : ''));
     flash('success', 'Application added' . ($newCv ? ' with its CV.' : '.'));
 } else {
     if ($newCv) doc_after_cv_replaced($existing['cv_file'] ?? null);   // kept as an older version when the documents table exists
-    audit('Updated application', "#$id {$f['applicant_name']} (status: {$f['status']})" . ($newCv ? ' + new CV' : '')
-        . ($ownerOn && $owner !== $oldOwner ? '; owner: ' . ($owner ? owner_name($owner) : 'nobody') : ''));
+    audit('Updated application', "#$id {$f['applicant_name']} (status: {$f['status']})" . ($newCv ? ' + new CV' : ''));
     flash('success', 'Application updated' . ($newCv ? ' and the CV replaced.' : '.'));
 }
 json_out(['ok' => true]);
