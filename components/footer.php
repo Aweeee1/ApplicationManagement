@@ -1,5 +1,5 @@
 </main>
-<footer class="site-footer">© <?= date('Y') ?> <?= APP_NAME ?></footer>
+<footer class="site-footer">© <?= date('Y') ?> <?= APP_NAME ?><?php if (!empty($_SESSION['user'])): ?><a class="ms-3" href="<?= url('pages/guide.php') ?>">User guide</a><?php endif; ?></footer>
 <?php if (!empty($_SESSION['user'])): ?>
 <div id="idleWarn" class="idle-warn alert alert-warning shadow d-none" role="alertdialog" aria-live="assertive" aria-label="Inactivity warning">
   <div><i class="bi bi-hourglass-split"></i> You will be signed out in <strong id="idleCount">60</strong> seconds because nothing has happened for a while.</div>

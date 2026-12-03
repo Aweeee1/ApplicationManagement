@@ -6,6 +6,7 @@ require_once __DIR__ . '/../services/applications.php';
 require_once __DIR__ . '/../services/tracking.php';
 require_once __DIR__ . '/../services/documents.php';
 require_once __DIR__ . '/../services/owners.php';
+require_once __DIR__ . '/../services/mailer.php';
 require_once __DIR__ . '/../connection/jobs.php';
 // Safety net for an older connection/jobs.php that has no job_titles().
 if (!function_exists('job_titles')) {
@@ -120,7 +121,12 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
         throw $e;
     }
     if ($changed) audit('Changed status (bulk)', count($changed) . " application(s) set to $newStatus: " . id_list($changed));
-    foreach ($ivBefore as [$aid, $aname, $apos, $curIv]) interview_notify($aid, $aname, $apos, $curIv, null, $newStatus);   // tell interviewers whose interviews were called off
+    $mailFail = 0; $mailed = 0;
+    foreach ($ivBefore as [$aid, $aname, $apos, $curIv]) {
+        interview_notify($aid, $aname, $apos, $curIv, null, $newStatus);
+        $mn = interview_mail($aid, $curIv, null, $newStatus);   // applicants whose interview was called off are emailed
+        if ($mn !== '') { if (str_contains($mn, 'could not')) $mailFail++; else $mailed++; }
+    }   // tell interviewers whose interviews were called off
     $n = count($changed);
     $parts = [];
     if ($same) $parts[] = "$same already had that status.";
@@ -131,7 +137,9 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
     if ($n === 0 && !$blocked) $msg = 'Nothing to change: the selected applications already have that status.';
     elseif ($n === 0) $msg = 'Nothing was changed. ' . implode(' ', $parts);
     else $msg = $n . ($n === 1 ? ' application' : ' applications') . ' set to ' . $newStatus . '.' . ($parts ? ' ' . implode(' ', $parts) : '');
-    flash($n === 0 && $blocked ? 'warning' : 'success', $msg);
+    if ($mailed) $msg .= ' ' . $mailed . ' applicant' . ($mailed === 1 ? ' was' : 's were') . ' emailed that their interview was cancelled.';
+    if ($mailFail) $msg .= ' ' . $mailFail . ' applicant' . ($mailFail === 1 ? '' : 's') . ' could not be emailed about the cancelled interview, so please contact them yourself.';
+    flash($n === 0 && $blocked || $mailFail ? 'warning' : 'success', $msg);
     json_out(['ok' => true, 'count' => $n, 'blocked' => count($blocked)]);
 }
 
@@ -234,15 +242,16 @@ try {
 // Saved. Files and the audit log are handled only after the database change is final.
 // Interviewers hear about interviews assigned to them, changed, moved to someone else, or called off.
 interview_notify($action === 'create' ? $newId : $id, $f['applicant_name'], (string)$f['position'], $curIv, $iv, $f['status']);
+$mailNote = interview_mail($action === 'create' ? $newId : $id, $curIv, $iv, $f['status']);   // tells the applicant (services/mailer.php)
 if ($ownerOn) owner_notify($action === 'create' ? $newId : $id, $action === 'create' ? null : $oldOwner, $owner, $f['applicant_name'], (string)$f['position']);
 
 if ($action === 'create') {
     audit('Created application', "#$newId {$f['applicant_name']} ({$f['position']})" . ($newCv ? ' + CV' : ''));
-    flash('success', 'Application added' . ($newCv ? ' with its CV.' : '.'));
+    flash($mailNote !== '' && str_contains($mailNote, 'could not') ? 'warning' : 'success', 'Application added' . ($newCv ? ' with its CV.' : '.') . ($mailNote !== '' ? ' ' . $mailNote : ''));
 } else {
     if ($newCv) doc_after_cv_replaced($existing['cv_file'] ?? null);   // kept as an older version when the documents table exists
     audit('Updated application', "#$id {$f['applicant_name']} (status: {$f['status']})" . ($newCv ? ' + new CV' : '')
         . ($ownerOn && $owner !== $oldOwner ? '; owner: ' . ($owner ? owner_name($owner) : 'nobody') : ''));
-    flash('success', 'Application updated' . ($newCv ? ' and the CV replaced.' : '.'));
+    flash($mailNote !== '' && str_contains($mailNote, 'could not') ? 'warning' : 'success', 'Application updated' . ($newCv ? ' and the CV replaced.' : '.') . ($mailNote !== '' ? ' ' . $mailNote : ''));
 }
 json_out(['ok' => true]);

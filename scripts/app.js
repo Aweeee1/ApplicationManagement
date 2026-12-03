@@ -371,3 +371,23 @@
   });
   document.querySelectorAll('select.js-room').forEach(sel => window.roomSync(document.getElementById(sel.dataset.for)));
 })();
+
+// ---------- Clock in the top bar (staff pages) ----------
+// Time with seconds and today's date, from this computer's clock, updated every second.
+(() => {
+  const clock = document.getElementById('navClock');
+  if (!clock) return;
+  const t = clock.querySelector('.nav-clock-time'), d = clock.querySelector('.nav-clock-date');
+  const fTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+  const fDate = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const fFull = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  const tick = () => {
+    const now = new Date();
+    t.textContent = fTime.format(now);
+    d.textContent = fDate.format(now).replace(',', '');   // "Thu 3 Dec 2026"
+    clock.dateTime = now.toISOString();
+    clock.title = fFull.format(now);
+  };
+  tick();
+  setTimeout(() => { tick(); setInterval(tick, 1000); }, 1000 - (Date.now() % 1000));   // tick on the second
+})();

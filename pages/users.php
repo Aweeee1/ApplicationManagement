@@ -118,7 +118,7 @@ include __DIR__ . '/../components/header.php';
       <p class="text-body-secondary mb-0"><?= $total ?> <?= $total === 1 ? 'account' : 'accounts' ?> found</p>
     </div>
     <div class="table-responsive">
-      <table class="table table-hover align-middle dtable">
+      <table class="table table-hover align-middle dtable stack-sm act-below">
         <thead>
           <tr><th>User</th><th class="d-none d-md-table-cell">Email</th><th>Role</th><th>Status</th><th class="d-none d-lg-table-cell">Created</th><th class="text-end">Actions</th></tr>
         </thead>
@@ -146,7 +146,7 @@ include __DIR__ . '/../components/header.php';
               <?php endif; ?>
               <?php if ((int)$u['id'] !== $me && recycle_ready('user') && can_manage_role($u['role'])): ?>
               <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delUserModal" data-id="<?= (int)$u['id'] ?>" data-name="<?= e($u['name']) ?>">
-                <i class="bi bi-archive"></i> Delete
+                <i class="bi bi-archive"></i> Archive
               </button>
               <?php endif; ?>
             </td>

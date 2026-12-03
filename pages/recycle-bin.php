@@ -70,7 +70,7 @@ include __DIR__ . '/../components/header.php';
     <h2>Archived <?= e(strtolower($tabLabel)) ?></h2>
   </div>
   <div class="table-responsive">
-  <table class="table table-hover align-middle dtable">
+  <table class="table table-hover align-middle dtable stack-sm">
     <thead><tr>
       <th><?= e(rtrim($tabLabel, 's')) ?></th>
       <th class="d-none d-md-table-cell">Details</th>

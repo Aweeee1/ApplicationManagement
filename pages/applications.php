@@ -262,7 +262,7 @@ $api = url('api/applications.php');
 </div>
 
 <section class="panel anim-up" style="--i:2"><div class="table-responsive">
-<table class="table table-hover align-middle dtable">
+<table class="table table-hover align-middle dtable stack-sm">
   <caption class="visually-hidden">Applications with their position, contact details, status and available actions</caption>
   <thead><tr><th scope="col" class="sel-cell"><input class="form-check-input" type="checkbox" id="selAll" aria-label="Select all applications on this page"></th><?php $thSort = function (string $k, string $label, string $cls = '') use ($sortKey, $dir, $sortLink) { $on = $sortKey === $k; ?><th scope="col" class="<?= $cls ?>"<?= $on ? ' aria-sort="' . ($dir === 'asc' ? 'ascending' : 'descending') . '"' : '' ?>><a class="th-sort<?= $on ? ' on' : '' ?>" href="<?= e($sortLink($k)) ?>"><?= e($label) ?><i class="bi bi-<?= $on ? ($dir === 'asc' ? 'caret-up-fill' : 'caret-down-fill') : 'chevron-expand' ?>" aria-hidden="true"></i></a></th><?php }; ?><?php $thSort('name', 'Applicant'); $thSort('position', 'Position', 'd-none d-md-table-cell'); ?><th scope="col" class="d-none d-lg-table-cell">Contact</th><?php $thSort('status', 'Status'); $thSort('added', 'Added', 'd-none d-lg-table-cell'); ?><th scope="col" class="text-end">Actions</th></tr></thead>
   <tbody>

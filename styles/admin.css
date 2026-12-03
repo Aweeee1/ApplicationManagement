@@ -721,7 +721,8 @@ tr.row-picked > td { background: color-mix(in srgb, var(--d-acc) 10%, transparen
 .admin-page .rs-pick .rs-chosen:placeholder-shown { font-weight: 400; }
 
 /* ===== Applications: filter area, row menu, owner ===== */
-.toolbar.af { display: flex; flex-direction: column; align-items: stretch; gap: .7rem; }
+.toolbar.af { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: .7rem; }
+.toolbar.af > * { min-width: 0; max-width: 100%; }   /* never wider than the card (a wrapping column would size to its widest line) */
 .af-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .af-row .search { flex: 1 1 18rem; }
 .af-more.has-on { border-color: var(--d-acc); color: var(--d-text); }
@@ -774,3 +775,49 @@ tr.row-picked > td { background: color-mix(in srgb, var(--d-acc) 10%, transparen
 /* Secret key in the applicant details (Admin only) */
 .sk-out { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
 .sk-key { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1rem; letter-spacing: .06em; color: var(--d-text); background: color-mix(in srgb, var(--d-text) 6%, transparent); padding: .2rem .5rem; border-radius: 6px; }
+
+/* ===== Phones: list tables become stacked cards (tables marked .stack-sm) =====
+   Row 1: [checkbox] name ......... actions
+   Then the other visible cells (status, role, ...) under the name. .act-below puts the actions on their own last line. */
+@media (max-width: 767.98px) {
+  .dtable.stack-sm { min-width: 0; }
+  .dtable.stack-sm thead { display: none; }
+  .dtable.stack-sm, .dtable.stack-sm tbody { display: block; width: 100%; }
+  .dtable.stack-sm tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .75rem; row-gap: .4rem; align-items: center;
+    padding: .85rem .9rem; border-bottom: 1px solid var(--d-line);
+  }
+  .dtable.stack-sm tbody tr:has(> td.sel-cell) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .dtable.stack-sm tbody tr:last-child { border-bottom: 0; }
+  .dtable.stack-sm tbody td { display: block; padding: 0; border: 0; min-width: 0; background: transparent; box-shadow: none; text-align: left; }
+  .dtable.stack-sm tbody td.d-none { display: none !important; }
+  .dtable.stack-sm tbody td[colspan] { grid-column: 1 / -1; }
+  /* checkbox: first column, beside the name */
+  .dtable.stack-sm tbody td.sel-cell { grid-column: 1; grid-row: 1; align-self: center; }
+  /* the other cells sit in the content column */
+  .dtable.stack-sm tbody tr > td:not(.sel-cell):not(:last-child) { grid-column: 1; }
+  .dtable.stack-sm tbody tr:has(> td.sel-cell) > td:not(.sel-cell):not(:last-child) { grid-column: 2; }
+  /* actions: top right */
+  .dtable.stack-sm tbody tr > td:last-child:not([colspan]) { grid-column: -2 / -1; grid-row: 1; align-self: start; justify-self: end; }
+  /* ...or on their own line, for rows with several buttons */
+  .dtable.stack-sm.act-below tbody tr > td:last-child:not([colspan]) {
+    grid-column: 1 / -1; grid-row: auto; justify-self: stretch; display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .35rem; white-space: normal;
+  }
+  .dtable.stack-sm.act-below tbody tr > td:last-child .btn { margin: 0; }
+  /* line up the badges and small text under the name (past the round avatar) */
+  .dtable.stack-sm tbody tr:has(.cell-who > .av, .cell-who > .avatar) > td:first-child:not(.sel-cell) ~ td:not(:last-child),
+  .dtable.stack-sm tbody tr:has(.cell-who > .av, .cell-who > .avatar) > td.sel-cell + td ~ td:not(:last-child) { padding-left: 3.2rem; }
+  .dtable.stack-sm .iv-when { display: block; margin: .3rem 0 0; }
+  .dtable.stack-sm .badge { white-space: normal; text-align: left; }
+  .dtable.stack-sm .row-actions { width: auto; }
+  .dtable.stack-sm .cell-who .name { overflow-wrap: anywhere; }
+  .table-responsive:has(> .dtable.stack-sm) { overflow-x: visible; }
+}
+
+/* Phones: the five progress steps stay on one line (smaller labels) instead of breaking into 3 + 2 */
+@media (max-width: 575.98px) {
+  .dp .dp-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: .15rem; row-gap: 0; }
+  .dp .dp-step { font-size: .64rem; gap: .35rem; letter-spacing: -.01em; }
+  .dp .dp-step::before { display: block; }
+  .dp .dp-step:first-child::before { display: none; }
+}

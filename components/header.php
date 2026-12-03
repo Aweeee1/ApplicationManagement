@@ -204,6 +204,12 @@ font-size:<?= e($prefs['size']) ?>%"
 
             <?php if ($user): ?>
 
+                <!-- Clock: today's date and the time, updated every second by scripts/app.js (computer's own time) -->
+                <time class="nav-clock" id="navClock" datetime="<?= date('c') ?>">
+                    <span class="nav-clock-time"><?= date('g:i:s A') ?></span>
+                    <span class="nav-clock-date"><?= date('D, j M Y') ?></span>
+                </time>
+
                 <?php if ($user): // the bell is shown to everyone signed in ?>
 
                     <div class="dropdown bell">
@@ -345,6 +351,16 @@ font-size:<?= e($prefs['size']) ?>%"
                         </a>
 
                         <?php endif; ?>
+
+                        <a
+                            class="dropdown-item <?= $page === 'guide.php' ? 'active' : '' ?>"
+                            href="<?= url('pages/guide.php') ?>">
+
+                            <i class="bi bi-question-circle" aria-hidden="true"></i>
+                            User guide
+                            <span class="hint">How it works</span>
+
+                        </a>
 
                         <button
                             type="button"

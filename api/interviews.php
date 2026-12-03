@@ -11,6 +11,7 @@
 define('IS_API', true);
 require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../services/tracking.php';
+require_once __DIR__ . '/../services/mailer.php';
 require_login();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'message' => 'Method not allowed.'], 405);
@@ -42,9 +43,10 @@ if ($action === 'cancel') {
         interview_apply($appId, $back, null, $current);   // marks the open interview as cancelled
     });
     interview_notify($appId, (string)$app['applicant_name'], (string)$app['position'], $current, null, $back);
+    $mailNote = interview_mail($appId, $current, null, $back);
     audit('Cancelled interview', "#$appId {$app['applicant_name']}: $when" . ($reason !== '' ? " ($reason)" : ''));
     $told = $current && (int)($current['interviewer_id'] ?? 0) && (int)$current['interviewer_id'] !== (int)$_SESSION['user']['id'];
-    flash('success', 'Interview with ' . $app['applicant_name'] . ' on ' . $when . ' cancelled. The application is back to Reviewed.' . ($told ? ' The interviewer has been notified.' : ''));
+    flash(str_contains($mailNote, 'could not') ? 'warning' : 'success', 'Interview with ' . $app['applicant_name'] . ' on ' . $when . ' cancelled. The application is back to Reviewed.' . ($told ? ' The interviewer has been notified.' : '') . ($mailNote !== '' ? ' ' . $mailNote : ''));
     json_out(['ok' => true]);
 }
 
@@ -78,6 +80,7 @@ db_tx(function () use ($appId, $iv, $current, $note) {
 });
 
 interview_notify($appId, (string)$app['applicant_name'], (string)$app['position'], $current, $iv, STATUS_SCHEDULED);
+$mailNote = interview_mail($appId, $current, $iv, STATUS_SCHEDULED);
 audit('Rescheduled interview', "#$appId {$app['applicant_name']}: $from to $to" . ($reason !== '' ? " ($reason)" : ''));
-flash('success', 'Interview with ' . $app['applicant_name'] . ' moved to ' . $to . '.' . ($iv['interviewer_id'] && (int)$iv['interviewer_id'] !== (int)$_SESSION['user']['id'] ? ' The interviewer has been notified.' : ''));
+flash(str_contains($mailNote, 'could not') ? 'warning' : 'success', 'Interview with ' . $app['applicant_name'] . ' moved to ' . $to . '.' . ($iv['interviewer_id'] && (int)$iv['interviewer_id'] !== (int)$_SESSION['user']['id'] ? ' The interviewer has been notified.' : '') . ($mailNote !== '' ? ' ' . $mailNote : ''));
 json_out(['ok' => true, 'at' => $iv['at']]);

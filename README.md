@@ -238,3 +238,9 @@ Run `connection/archive_update.sql` once. It lets staff notes be archived (until
 The **HR Director** role is now called **Admin** (the stored value is still `admin`, so nothing changes for existing accounts).
 
 Run `connection/secret_keys_update.sql` once. From then on, each new application keeps its secret key **encrypted** in `secret_key_enc` (AES-256-GCM, with `SECRET_ENC_KEY` from `connection/config.php`; keep that value private and never change it, or stored keys can no longer be read). Only the Admin sees a **Show key** button in the applicant's details; each look-up is written to the audit log. Older applications only ever stored a one-way hash, so their keys cannot be recovered: the Admin can **Issue a new key** instead (the old key stops working and the 7-day change window starts again).
+
+## Interview emails to applicants (Gmail)
+
+The system emails applicants when their interview is **booked**, **moved** or **cancelled** (from the Edit window, the bulk status change, and the Calendar's Reschedule and Cancel). It sends through Gmail / Google Workspace with PHPMailer 6.9.3 (bundled in `lib/PHPMailer`, LGPL licence). Each email is written to `dbo.apptrack_email_log` (sent, failed, or logged only in test mode). Staff notes and reasons are never included. A failed email never stops the change; the person sees a warning to contact the applicant themselves.
+
+**Set up:** open `connection/mail_config.php` and follow the steps at the top: create a Gmail **App Password** (needs 2-Step Verification), fill in `MAIL_USER`, `MAIL_PASS` and `MAIL_FROM`, then set `MAIL_ENABLED = true`. Keep `MAIL_TEST_MODE = true` while testing (emails are only logged), then set it to `false`. That file is in `.gitignore`, so the password never goes to GitHub.

@@ -175,7 +175,7 @@ $api = url('api/jobs.php');
       <p class="text-body-secondary mb-0"><?= $total ?> <?= $total === 1 ? 'role' : 'roles' ?><?= ($q !== '' || $status) ? ' match your filters' : ' in total' ?></p>
     </div>
     <div class="table-responsive">
-      <table class="table table-hover align-middle dtable">
+      <table class="table table-hover align-middle dtable stack-sm act-below">
         <thead>
           <tr><th>Role</th><th class="d-none d-lg-table-cell">Type</th><th>Status</th><th class="d-none d-md-table-cell">Posted</th><th class="d-none d-md-table-cell">Closes</th><th class="d-none d-sm-table-cell text-end">Applicants</th><th class="text-end">Actions</th></tr>
         </thead>
