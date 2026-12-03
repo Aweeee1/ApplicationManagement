@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $st = db()->prepare('SELECT * FROM dbo.apptrack_users WHERE email = ?');
         $st->execute([$email]);
         $u = $st->fetch();
-        if ($u && !empty($u['deleted_at'])) $u = false;   // an account in the Recycle Bin cannot sign in (same answer as an unknown email)
+        if ($u && !empty($u['deleted_at'])) $u = false;   // an account in the Archive cannot sign in (same answer as an unknown email)
         // Always run one password check, even for unknown emails, so response time does not reveal which emails exist.
         $dummy = '$2y$12$aBh8ZiDXQxv.ZRk9IUieieKULxUR.e.REDQXi5MkPBoBGT2dLTQXO';
         $ok = password_verify($_POST['password'] ?? '', $u['password_hash'] ?? $dummy) && $u;

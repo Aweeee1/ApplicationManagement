@@ -54,6 +54,7 @@
     // Only a scheduled interview can be moved; the Reschedule window reads these values (scripts/reschedule.js).
     const rs = $('calResched');
     rs.hidden = ev.status !== 'scheduled';
+    $('calCancel').hidden = ev.status !== 'scheduled';
     rs.dataset.reschedule = JSON.stringify({ app: ev.app, name: ev.name, role: ev.role, at: ev.at, duration: ev.minutes, mode: ev.mode_key, where: ev.where, who_id: ev.who_id, who_name: ev.who, when: ev.when_short });
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
   };
@@ -64,6 +65,39 @@
     if (!b) return;
     try { open(JSON.parse(b.dataset.ev)); } catch (err) { console.error('Could not read this interview', err); }
   });
+
+  // ---- Cancel interview ----
+  const cancelEl = $('calCancelModal');
+  if (cancelEl) {
+    const form = $('calCancelForm'), go = $('calCancelGo'), msg = form.querySelector('.form-msg'), goLabel = go.innerHTML;
+    $('calCancel').addEventListener('click', () => {
+      if (!current) return;
+      $('calCancelText').textContent = 'The interview with ' + current.name + ' on ' + current.when + ', ' + current.time + ' will be called off.';
+      form.reset(); msg.classList.add('d-none');
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();   // one window at a time
+      modalEl.addEventListener('hidden.bs.modal', () => bootstrap.Modal.getOrCreateInstance(cancelEl).show(), { once: true });
+    });
+    cancelEl.addEventListener('shown.bs.modal', () => $('calCancelReason').focus());
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!current) return;
+      go.disabled = true;
+      go.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Cancelling…';
+      msg.classList.add('d-none');
+      try {
+        const body = new URLSearchParams({ csrf: cancelEl.dataset.csrf, action: 'cancel', application_id: current.app, reason: $('calCancelReason').value.trim() });
+        const res = await fetch(cancelEl.dataset.api, { method: 'POST', body, credentials: 'same-origin' });
+        if (res.status === 401) { location.href = (document.body.dataset.base || '') + '/auth/login.php'; return; }
+        const data = await res.json().catch(() => ({ ok: false, message: 'The server had a problem (error ' + res.status + '). Please try again.' }));
+        if (data.ok) { location.reload(); return; }   // the message shows after the reload
+        msg.textContent = data.message || 'Could not cancel the interview. Please try again.';
+      } catch (err) {
+        msg.textContent = 'Could not reach the server. Check your connection and try again.';
+      }
+      msg.classList.remove('d-none');
+      go.disabled = false; go.innerHTML = goLabel;
+    });
+  }
 
   // .ics: local times are written as "floating" times, so the interview shows at the same clock time it was booked for.
   const icsDate = s => s.replace(/[-:]/g, '').slice(0, 15);

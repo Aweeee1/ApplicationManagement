@@ -16,7 +16,7 @@ const SETUP_KEY         = '';   // optional: if you type a secret here, the very
 const MAX_CV_MB         = 2;    // biggest CV a visitor can upload (PHP's own default limit is 2 MB; raise upload_max_filesize in php.ini to allow more)
 const CV_REQUIRED       = true; // false = the CV is optional on the public form
 const MIN_PASSWORD      = 10;   // minimum password length (length matters more than symbols)
-const RECYCLE_DAYS      = 30;   // deleted applications and users stay in the Recycle Bin this many days before they are removed for good (0 = keep until an administrator deletes them)
+const RECYCLE_DAYS      = 0;    // not used any more: deleted items are archived and kept in the database for good (see services/recycle.php)
 
 // ---- Applicant secret key ----
 const SECRET_KEY_DAYS = 7;      // after applying, the applicant gets a secret key that lets them change their application for this many days

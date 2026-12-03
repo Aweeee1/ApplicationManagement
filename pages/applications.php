@@ -22,7 +22,7 @@ $posList = db()->query("SELECT DISTINCT position FROM dbo.apptrack_applications 
 $position = trim($_GET['position'] ?? '');
 if ($position !== '' && !in_array($position, $posList, true)) $position = '';
 $where = []; $params = [];
-if (recycle_ready('application')) $where[] = 'deleted_at IS NULL';   // deleted applications live in the Recycle Bin
+if (recycle_ready('application')) $where[] = 'deleted_at IS NULL';   // deleted applications live in the Archive
 $binCount = can('recycle.view') ? recycle_count('application') : 0;
 // Search: name, email, position, notes, phone number (digits, so 0917-123 finds 0917123...) and #ID.
 if ($q !== '') {
@@ -171,11 +171,11 @@ $api = url('api/applications.php');
 
 <header class="hero-card slim anim-up">
   <div class="hero-text"><h1>Applications</h1><p id="resultCount" role="status" aria-live="polite"><?= $total ?> <?= $total === 1 ? 'record' : 'records' ?><?= $filtered ? ' match your filters' : ' in total' ?></p></div>
-  <div class="hero-actions"><?php if (can('recycle.view')): ?><a class="btn btn-outline-secondary" href="<?= url('pages/recycle-bin.php?tab=applications') ?>"><i class="bi bi-trash3"></i> Recycle bin<?= $binCount ? ' <span class="badge text-bg-secondary">' . $binCount . '</span>' : '' ?></a> <?php endif; ?><?php if (can('applications.export') && $total > 0): ?><a class="btn btn-outline-secondary" href="<?= e($link(['export' => 'csv', 'page' => null])) ?>" title="Download the <?= $total ?> matching application<?= $total === 1 ? '' : 's' ?> as a CSV file for Excel"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Export</a> <?php endif; ?><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appModal" id="addBtn"><i class="bi bi-plus-lg"></i> New application</button></div>
+  <div class="hero-actions"><?php if (can('recycle.view')): ?><a class="btn btn-outline-secondary" href="<?= url('pages/recycle-bin.php?tab=applications') ?>"><i class="bi bi-archive"></i> Archive<?= $binCount ? ' <span class="badge text-bg-secondary">' . $binCount . '</span>' : '' ?></a> <?php endif; ?><?php if (can('applications.export') && $total > 0): ?><a class="btn btn-outline-secondary" href="<?= e($link(['export' => 'csv', 'page' => null])) ?>" title="Download the <?= $total ?> matching application<?= $total === 1 ? '' : 's' ?> as a CSV file for Excel"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Export</a> <?php endif; ?><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#appModal" id="addBtn"><i class="bi bi-plus-lg"></i> New application</button></div>
 </header>
 
 <?php if (can('applications.delete') && !recycle_ready('application')): ?>
-<div class="dash-alert warn flash-in" role="status"><i class="bi bi-trash3"></i><span><strong>Deleting applications is switched off.</strong> Run <strong>connection/recycle_bin.sql</strong> once to turn on the Recycle bin. Nothing is ever erased by accident: Delete moves items to the bin, where they can be restored.</span></div>
+<div class="dash-alert warn flash-in" role="status"><i class="bi bi-archive"></i><span><strong>Deleting applications is switched off.</strong> Run <strong>connection/recycle_bin.sql</strong> once to turn on the Archive. Nothing is ever erased by accident: Delete moves items to the bin, where they can be restored.</span></div>
 <?php endif; ?>
 
 <form class="toolbar af anim-up" style="--i:1" method="get" id="filterForm">
@@ -256,7 +256,7 @@ $api = url('api/applications.php');
   <label class="visually-hidden" for="bulkOwner">Assign the selected applications to</label>
   <select class="form-select form-select-sm" id="bulkOwner"><option value="">Assign to…</option><option value="<?= $myId ?>">Me</option><?php foreach ($owners as $oid => $on0): if ($oid === $myId) continue; ?><option value="<?= $oid ?>"><?= e($on0) ?></option><?php endforeach; ?><option value="0">Nobody (remove owner)</option></select>
   <?php endif; ?>
-  <?php if (can('applications.delete') && recycle_ready('application')): ?><button type="button" class="btn btn-sm btn-outline-danger" id="bulkDelete"><i class="bi bi-trash3" aria-hidden="true"></i> Move to Recycle bin</button><?php endif; ?>
+  <?php if (can('applications.delete') && recycle_ready('application')): ?><button type="button" class="btn btn-sm btn-outline-danger" id="bulkDelete"><i class="bi bi-archive" aria-hidden="true"></i> Archive</button><?php endif; ?>
   <button type="button" class="btn btn-sm btn-link" id="bulkClear">Clear selection</button>
   <small class="text-body-secondary bulk-hint">To schedule an interview, use Edit so you can pick a date.</small>
 </div>
@@ -289,7 +289,7 @@ $api = url('api/applications.php');
             <?php endif; ?>
             <?php if (can('applications.delete') && recycle_ready('application')): ?>
             <li><hr class="dropdown-divider"></li>
-            <li><button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#delModal" data-id="<?= $r['id'] ?>" data-name="<?= e($r['applicant_name']) ?>"><i class="bi bi-trash3" aria-hidden="true"></i> Move to Recycle bin</button></li>
+            <li><button type="button" class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#delModal" data-id="<?= $r['id'] ?>" data-name="<?= e($r['applicant_name']) ?>"><i class="bi bi-archive" aria-hidden="true"></i> Archive</button></li>
             <?php endif; ?>
           </ul>
         </div>
@@ -408,9 +408,9 @@ $api = url('api/applications.php');
 <div class="modal fade" id="delModal" data-crud="delete" tabindex="-1" aria-labelledby="delModalTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered">
   <form class="modal-content" data-api="<?= $api ?>">
     <input type="hidden" name="csrf" value="<?= csrf() ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="">
-    <div class="modal-header"><h2 class="modal-title h5" id="delModalTitle">Move to Recycle bin</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-    <div class="modal-body">Move the application from <strong class="js-name"></strong> to the Recycle bin? It disappears from this list, but nothing is erased: you can restore it from the Recycle bin<?= recycle_days() > 0 ? ' for ' . recycle_days() . ' days' : '' ?>.<div class="alert alert-danger form-msg d-none mt-3 mb-0" role="alert"></div></div>
-    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep it</button><button class="btn btn-danger" type="submit">Move to Recycle bin</button></div>
+    <div class="modal-header"><h2 class="modal-title h5" id="delModalTitle">Archive application</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">Archive the application from <strong class="js-name"></strong>? It disappears from this list but stays in the database, with its CV and history. You can restore it from the Archive at any time.<div class="alert alert-danger form-msg d-none mt-3 mb-0" role="alert"></div></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep it</button><button class="btn btn-danger" type="submit">Archive</button></div>
   </form></div></div>
 <?php endif; ?>
 <?php if (email_template_list()): ?>

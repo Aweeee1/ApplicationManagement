@@ -1,7 +1,7 @@
 <?php
 // Analytics: how many applications arrive, where they come from, how far they get, and how long hiring takes.
 // Everything is worked out from the applications, their status history and the interviews, for the chosen period.
-// Applications in the Recycle bin are left out. Without the status history table (connection/features_update.sql)
+// Applications in the Archive are left out. Without the status history table (connection/features_update.sql)
 // the stage and timing figures fall back to each application's current status.
 require __DIR__ . '/../auth/session.php';
 require_perm('analytics.view');

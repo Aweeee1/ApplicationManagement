@@ -27,15 +27,14 @@ function find_user(PDO $pdo, int $id): array {
 
 if ($action === 'delete') {
     if ($id === $me) fail('You cannot delete your own account.');
-    if (!recycle_ready('user')) fail('Deleting is switched off until the Recycle Bin is set up. Run connection/recycle_bin.sql in SSMS once.', 500);
+    if (!recycle_ready('user')) fail('Deleting is switched off until the Archive is set up. Run connection/recycle_bin.sql in SSMS once.', 500);
     $u = find_user($pdo, $id);
     if (!can_manage_role($u['role'])) fail('You can only manage accounts below your own level (' . role_label(my_role()) . ').', 403);
     if ($u['role'] === 'admin' && $u['status'] === 'active' && other_active_admins($pdo, $id) === 0) fail('At least one active HR Director is required.');
-    // Nothing is erased: the account is only marked as deleted (it can no longer sign in) and can be restored from the Recycle Bin.
+    // Nothing is erased: the account is only marked as deleted (it can no longer sign in) and can be restored from the Archive.
     $pdo->prepare('UPDATE dbo.apptrack_users SET deleted_at = SYSDATETIME(), deleted_by = ? WHERE id = ?')->execute([$me, $id]);
-    audit('Deleted user', "#$id {$u['email']} (moved to the Recycle Bin)");
-    recycle_purge_expired($pdo);
-    flash('success', 'User moved to the Recycle Bin. You can restore them from there' . (recycle_days() > 0 ? ' for ' . recycle_days() . ' days.' : '.'));
+    audit('Deleted user', "#$id {$u['email']} (archived, kept in the database)");
+    flash('success', 'User archived. The account stays in the database and can be restored from the Archive at any time.');
     json_out(['ok' => true]);
 }
 
@@ -59,7 +58,7 @@ if ($err) fail(implode(' ', $err));
 $inBin = recycle_ready('user') ? 'CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END' : '0';
 $dup = $pdo->prepare("SELECT $inBin AS in_bin FROM dbo.apptrack_users WHERE email = ? AND id <> ?");
 $dup->execute([$email, $action === 'update' ? $id : 0]);
-if ($d = $dup->fetch()) fail($d['in_bin'] ? 'A deleted account in the Recycle Bin uses this email. Restore that account, or delete it for good there, before using this email again.' : 'Another account already uses this email.');
+if ($d = $dup->fetch()) fail($d['in_bin'] ? 'A deleted account in the Archive uses this email. Restore that account instead, or use a different email.' : 'Another account already uses this email.');
 
 if ($action === 'create') {
     $pdo->prepare('INSERT INTO dbo.apptrack_users (name,email,password_hash,role,status) VALUES (?,?,?,?,?)')

@@ -226,3 +226,9 @@ Run `connection/notifications_update.sql` once in SSMS. It lets the notification
 **Applications list.** Each row now has Edit plus a "⋯" menu (view details, preview or download CV, assign to me, move to Recycle bin). Status chips scroll sideways on phones. Empty results offer "Clear all filters", or "New application" when there are none yet.
 
 **Loading and feedback.** After an action, the message appears in the bottom corner. Success messages close by themselves; warnings and errors stay until closed. Buttons say what they are doing ("Saving…", "Moving…"), and a thin bar at the top shows while the next page loads. Unknown addresses show a friendly "page not found" page (`.htaccess` → `error.php`; needs mod_rewrite, which XAMPP has on), and an unexpected error or a database outage shows a friendly page instead of a PHP error (`components/error-page.php`). "No access" messages now say which role a page needs.
+
+## Archive (nothing is ever erased)
+
+"Delete" on applications, users, roles and staff notes now only **archives** the item: it gets `deleted_at` and `deleted_by`, disappears from the normal lists, and stays in the database for good, with its CV, documents, status history and notes. The Recycle Bin page is now the **Archive** page (HR Manager and above), where items can be restored at any time. There is no "delete for good", no "empty", and no automatic clean-up after 30 days any more (`RECYCLE_DAYS` is no longer used).
+
+Run `connection/archive_update.sql` once. It lets staff notes be archived (until then, removing a note is switched off so none is erased) and adds a safety lock to the main tables: a `DELETE` on them, even typed by hand in SSMS, stops with a message and removes nothing. The script explains how an administrator can switch a lock off for a deliberate erase, such as a data-privacy request.

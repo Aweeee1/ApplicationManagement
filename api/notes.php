@@ -2,7 +2,8 @@
 // Staff-only: the private note thread and the status history of one application.
 //   GET  ?id=123                      -> { notes: [...], history: [...] }
 //   POST action=add    id, body       -> adds a note
-//   POST action=delete note_id        -> deletes a note (its author, or HR Manager and above)
+//   POST action=delete note_id        -> removes a note from the thread (its author, or HR Manager and above).
+//                                        The note is archived, not erased, once connection/archive_update.sql has been run.
 // Applicants never see any of this.
 define('IS_API', true);
 require __DIR__ . '/../auth/session.php';
@@ -25,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (!app_row($id)) json_out(['ok' => false, 'message' => 'Application not found.'], 404);
     $notes = []; $history = [];
     if ($hasNotes) {
-        $st = $pdo->prepare('SELECT id, author_id, author_name, body, created_at FROM dbo.apptrack_notes WHERE application_id = ? ORDER BY created_at DESC, id DESC');
+        $st = $pdo->prepare('SELECT id, author_id, author_name, body, created_at FROM dbo.apptrack_notes WHERE application_id = ?' . rb_and('note') . ' ORDER BY created_at DESC, id DESC');
         $st->execute([$id]);
         $notes = $st->fetchAll();
     }
@@ -61,14 +62,16 @@ if ($action === 'add') {
 
 if ($action === 'delete') {
     $nid = (int)($_POST['note_id'] ?? 0);
-    $st = $pdo->prepare('SELECT n.id, n.author_id, n.application_id, a.applicant_name FROM dbo.apptrack_notes n JOIN dbo.apptrack_applications a ON a.id = n.application_id WHERE n.id = ?');
+    $st = $pdo->prepare('SELECT n.id, n.author_id, n.application_id, a.applicant_name FROM dbo.apptrack_notes n JOIN dbo.apptrack_applications a ON a.id = n.application_id WHERE n.id = ?' . rb_and('note', 'n'));
     $st->execute([$nid]);
     $n = $st->fetch();
     if (!$n) json_out(['ok' => false, 'message' => 'Note not found.'], 404);
     if ((int)$n['author_id'] !== (int)$_SESSION['user']['id'] && !can('applications.delete'))
         json_out(['ok' => false, 'message' => 'You can only delete your own notes.'], 403);
-    $pdo->prepare('DELETE FROM dbo.apptrack_notes WHERE id = ?')->execute([$nid]);
-    audit('Deleted staff note', "#{$n['application_id']} {$n['applicant_name']}");
+    if (!recycle_ready('note'))
+        json_out(['ok' => false, 'message' => 'Removing notes is switched off until connection/archive_update.sql has been run in SSMS, so no note is ever erased.'], 500);
+    $pdo->prepare('UPDATE dbo.apptrack_notes SET deleted_at = SYSDATETIME(), deleted_by = ? WHERE id = ? AND deleted_at IS NULL')->execute([$_SESSION['user']['id'], $nid]);
+    audit('Archived staff note', "#{$n['application_id']} {$n['applicant_name']} (note #$nid, kept in the database)");
     json_out(['ok' => true]);
 }
 

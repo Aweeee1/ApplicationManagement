@@ -338,8 +338,8 @@ font-size:<?= e($prefs['size']) ?>%"
                             class="dropdown-item <?= $page === 'recycle-bin.php' ? 'active' : '' ?>"
                             href="<?= url('pages/recycle-bin.php') ?>">
 
-                            <i class="bi bi-trash3" aria-hidden="true"></i>
-                            Recycle bin
+                            <i class="bi bi-archive" aria-hidden="true"></i>
+                            Archive
                             <span class="hint">Restore deleted</span>
 
                         </a>

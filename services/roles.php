@@ -15,7 +15,7 @@ const ROLES = [
     'hr_manager'    => ['rank' => 4, 'label' => 'HR Manager',    'icon' => 'briefcase',       'color' => 'primary',
                         'desc' => 'Runs recruitment. Also manages job openings, delete/restore, audit logs and user accounts below this level.'],
     'admin'         => ['rank' => 5, 'label' => 'HR Director',   'icon' => 'shield-check',    'color' => 'dark',
-                        'desc' => 'Full control. Also manages every account, including other directors, and deletes items for good.'],
+                        'desc' => 'Full control. Also manages every account, including other directors.'],
 ];
 
 // permission => lowest rank allowed
@@ -23,12 +23,11 @@ const PERMS = [
     'applications.decide' => 3,   // set a status to Shortlisted, Accepted or Rejected
     'notifications'       => 3,   // the bell: new and updated applications
     'applications.export' => 2,   // download the applications list as a CSV file
-    'applications.delete' => 4,   // move an application to the Recycle bin
+    'applications.delete' => 4,   // archive an application (it is kept, and can be restored)
     'jobs.manage'         => 4,   // the Jobs page
     'users.manage'        => 4,   // the Users page (only accounts below your own level, unless you are the Director)
     'audit.view'          => 4,   // the Audit logs page
-    'recycle.view'        => 4,   // open the Recycle bin and restore items
-    'recycle.purge'       => 5,   // delete from the Recycle bin for good
+    'recycle.view'        => 4,   // open the Archive and restore items
     'documents.view_id'   => 2,   // open and upload applicants' ID documents (sensitive personal data)
     'calendar.view'       => 1,   // the interview Calendar page
     'analytics.view'      => 2,   // the Analytics page (hiring figures for the whole team)

@@ -1,5 +1,8 @@
 <?php
 // Interview actions that do not need the whole application form.
+//   POST action=cancel      application_id, reason (optional)
+//                            Calls the interview off: the interview is marked cancelled, the application goes back to
+//                            Reviewed (as STATUS_FLOW allows), the status history keeps the reason, and the interviewer is told.
 //   POST action=reschedule  application_id, interview_at (2026-12-18T13:00), interview_duration, interview_mode,
 //                            interview_where, interviewer_id, reason (optional)
 // Moving an interview uses the same checks as booking one (a future time, no double-booked interviewer),
@@ -13,7 +16,8 @@ require_login();
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'message' => 'Method not allowed.'], 405);
 if (!csrf_ok()) json_out(['ok' => false, 'message' => 'Your session expired. Refresh the page and try again.'], 419);
 if (!tbl_ready('apptrack_interviews')) json_out(['ok' => false, 'message' => 'Interviews are not set up yet. Run connection/features_update.sql once.'], 500);
-if (($_POST['action'] ?? '') !== 'reschedule') json_out(['ok' => false, 'message' => 'Unknown action.'], 400);
+$action = (string)($_POST['action'] ?? '');
+if (!in_array($action, ['reschedule', 'cancel'], true)) json_out(['ok' => false, 'message' => 'Unknown action.'], 400);
 
 $appId = (int)($_POST['application_id'] ?? 0);
 $st = db()->prepare('SELECT id, applicant_name, position, status FROM dbo.apptrack_applications WHERE id = ?' . rb_and('application'));
@@ -21,10 +25,28 @@ $st->execute([$appId]);
 $app = $st->fetch();
 if (!$app) json_out(['ok' => false, 'message' => 'Application not found.'], 404);
 if ($app['status'] !== STATUS_SCHEDULED)
-    json_out(['ok' => false, 'message' => 'Only applications that are Scheduled for Interview have an interview to move. This one is ' . $app['status'] . '.'], 422);
+    json_out(['ok' => false, 'message' => 'Only applications that are Scheduled for Interview have an interview to ' . ($action === 'cancel' ? 'cancel' : 'move') . '. This one is ' . $app['status'] . '. Refresh the page to see the latest.'], 422);
 
 $reason = trim((string)($_POST['reason'] ?? ''));
 if (mb_strlen($reason) > 300) json_out(['ok' => false, 'message' => 'The reason is too long (300 characters max).'], 422);
+
+// ---- Cancel ----
+if ($action === 'cancel') {
+    $back = 'Reviewed';   // "Scheduled for Interview -> Reviewed" means the interview was called off (STATUS_FLOW)
+    $current = interview_current($appId);
+    $when = $current ? date('D j M Y', strtotime($current['scheduled_at'])) . ' at ' . date('g:i A', strtotime($current['scheduled_at'])) : 'no date';
+    $note = 'Interview on ' . $when . ' cancelled' . ($reason !== '' ? '. Reason: ' . $reason : '');
+    db_tx(function (PDO $pdo) use ($appId, $back, $current, $note) {
+        $pdo->prepare('UPDATE dbo.apptrack_applications SET status = ? WHERE id = ?')->execute([$back, $appId]);
+        status_log($appId, STATUS_SCHEDULED, $back, $note);
+        interview_apply($appId, $back, null, $current);   // marks the open interview as cancelled
+    });
+    interview_notify($appId, (string)$app['applicant_name'], (string)$app['position'], $current, null, $back);
+    audit('Cancelled interview', "#$appId {$app['applicant_name']}: $when" . ($reason !== '' ? " ($reason)" : ''));
+    $told = $current && (int)($current['interviewer_id'] ?? 0) && (int)$current['interviewer_id'] !== (int)$_SESSION['user']['id'];
+    flash('success', 'Interview with ' . $app['applicant_name'] . ' on ' . $when . ' cancelled. The application is back to Reviewed.' . ($told ? ' The interviewer has been notified.' : ''));
+    json_out(['ok' => true]);
+}
 
 $current = interview_current($appId);   // null for an older application that was scheduled before dates were recorded
 [$iv, $err] = clean_interview($_POST, $current, $appId);

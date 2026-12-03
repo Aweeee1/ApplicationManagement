@@ -23,16 +23,15 @@ $id = (int)($_POST['id'] ?? 0);
 
 if ($action === 'delete') {
     if (!can('applications.delete')) json_out(['ok' => false, 'message' => 'Deleting applications needs ' . perm_role_label('applications.delete') . ' or above.'], 403);
-    // Nothing is erased: the row is only marked as deleted, so it can be restored from the Recycle Bin.
-    if (!recycle_ready('application')) json_out(['ok' => false, 'message' => 'Deleting is switched off until the Recycle Bin is set up. Run connection/recycle_bin.sql in SSMS once.'], 500);
+    // Nothing is erased: the row is only marked as deleted, so it can be restored from the Archive.
+    if (!recycle_ready('application')) json_out(['ok' => false, 'message' => 'Deleting is switched off until the Archive is set up. Run connection/recycle_bin.sql in SSMS once.'], 500);
     $st = $pdo->prepare('SELECT applicant_name FROM dbo.apptrack_applications WHERE id = ? AND deleted_at IS NULL');
     $st->execute([$id]);
     $row = $st->fetch();
     if (!$row) json_out(['ok' => false, 'message' => 'Application not found.'], 404);
     $pdo->prepare('UPDATE dbo.apptrack_applications SET deleted_at = SYSDATETIME(), deleted_by = ? WHERE id = ?')->execute([$_SESSION['user']['id'], $id]);
-    audit('Deleted application', "#$id {$row['applicant_name']} (moved to the Recycle Bin)");
-    recycle_purge_expired($pdo);
-    flash('success', 'Application moved to the Recycle Bin. You can restore it from there' . (recycle_days() > 0 ? ' for ' . recycle_days() . ' days.' : '.'));
+    audit('Deleted application', "#$id {$row['applicant_name']} (archived, kept in the database)");
+    flash('success', 'Application archived. It stays in the database and can be restored from the Archive at any time.');
     json_out(['ok' => true]);
 }
 
@@ -72,7 +71,7 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
 
     if ($action === 'bulk_delete') {
         if (!can('applications.delete')) json_out(['ok' => false, 'message' => 'Deleting applications needs ' . perm_role_label('applications.delete') . ' or above.'], 403);
-        if (!recycle_ready('application')) json_out(['ok' => false, 'message' => 'Deleting is switched off until the Recycle Bin is set up. Run connection/recycle_bin.sql in SSMS once.'], 500);
+        if (!recycle_ready('application')) json_out(['ok' => false, 'message' => 'Deleting is switched off until the Archive is set up. Run connection/recycle_bin.sql in SSMS once.'], 500);
         $st = $pdo->prepare("SELECT id, applicant_name FROM dbo.apptrack_applications WHERE deleted_at IS NULL AND id IN ($in)");
         $st->execute($ids);
         $found = $st->fetchAll();
@@ -80,10 +79,9 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
         $fids = array_map(fn($r0) => (int)$r0['id'], $found);
         $pdo->prepare('UPDATE dbo.apptrack_applications SET deleted_at = SYSDATETIME(), deleted_by = ? WHERE deleted_at IS NULL AND id IN (' . implode(',', array_fill(0, count($fids), '?')) . ')')
             ->execute(array_merge([$_SESSION['user']['id']], $fids));
-        audit('Deleted applications (bulk)', count($fids) . ' moved to the Recycle Bin: ' . id_list($fids));
-        recycle_purge_expired($pdo);
+        audit('Deleted applications (bulk)', count($fids) . ' archived, kept in the database: ' . id_list($fids));
         $n = count($fids);
-        flash('success', $n . ($n === 1 ? ' application' : ' applications') . ' moved to the Recycle Bin. You can restore ' . ($n === 1 ? 'it' : 'them') . ' from there' . (recycle_days() > 0 ? ' for ' . recycle_days() . ' days.' : '.'));
+        flash('success', $n . ($n === 1 ? ' application was' : ' applications were') . ' archived. ' . ($n === 1 ? 'It stays' : 'They stay') . ' in the database and can be restored from the Archive at any time.');
         json_out(['ok' => true, 'count' => $n]);
     }
 

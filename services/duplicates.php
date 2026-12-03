@@ -2,7 +2,7 @@
 // Duplicate detection: the same email or phone number applying twice for the same position.
 //   find_duplicates()  other applications that match one being typed or sent
 //   dup_counts()       how many matches each application in a list has (for the "Possible duplicate" badge)
-// Deleted applications (in the Recycle bin) never count.
+// Deleted applications (in the Archive) never count.
 
 // true  = the public careers form refuses a second application for the same role from the same email address
 //         (unless the earlier one was Rejected). Phone-only matches are accepted and flagged for staff instead,

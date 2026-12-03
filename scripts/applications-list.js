@@ -77,8 +77,8 @@
     if (delBtn) delBtn.addEventListener('click', () => {
       const ids = selected();
       if (!ids.length) return;
-      ask({ action: 'bulk_delete', ids }, 'Move to Recycle bin',
-        'Move ' + people(ids.length) + ' to the Recycle bin? Nothing is erased: you can restore them from the Recycle bin.', 'Move to Recycle bin', true);
+      ask({ action: 'bulk_delete', ids }, 'Archive',
+        'Archive ' + people(ids.length) + '? They disappear from this list but stay in the database, and can be restored from the Archive at any time.', 'Archive', true);
     });
 
     go.addEventListener('click', async () => {

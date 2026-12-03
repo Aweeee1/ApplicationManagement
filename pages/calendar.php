@@ -179,10 +179,34 @@ include __DIR__ . '/../components/header.php';
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" id="calIcs"><i class="bi bi-calendar-plus" aria-hidden="true"></i> Add to my calendar</button>
+        <button type="button" class="btn btn-outline-danger me-auto" id="calCancel"><i class="bi bi-calendar-x" aria-hidden="true"></i> Cancel interview</button>
         <button type="button" class="btn btn-outline-secondary" id="calResched"><i class="bi bi-calendar2-week" aria-hidden="true"></i> Reschedule</button>
         <a class="btn btn-primary" id="calOpen" href="#"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open application</a>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Cancel interview: confirm, with an optional reason -->
+<div class="modal fade" id="calCancelModal" tabindex="-1" aria-labelledby="calCancelTitle" aria-hidden="true" data-api="<?= e(url('api/interviews.php')) ?>" data-csrf="<?= e(csrf()) ?>">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="calCancelForm" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="calCancelTitle">Cancel this interview?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-3" id="calCancelText"></p>
+        <label class="form-label" for="calCancelReason">Reason <span class="text-body-secondary fw-normal">(optional)</span></label>
+        <textarea class="form-control" id="calCancelReason" name="reason" rows="3" maxlength="300" placeholder="For example, the applicant asked to withdraw"></textarea>
+        <div class="form-text">Saved in the status history. The application goes back to <strong>Reviewed</strong>, and the interviewer gets a notification.</div>
+        <div class="alert alert-danger form-msg d-none mt-3 mb-0" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep the interview</button>
+        <button type="submit" class="btn btn-danger" id="calCancelGo"><i class="bi bi-calendar-x" aria-hidden="true"></i> Cancel interview</button>
+      </div>
+    </form>
   </div>
 </div>
 

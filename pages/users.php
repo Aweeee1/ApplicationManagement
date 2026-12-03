@@ -11,7 +11,7 @@ if (!in_array($status, $allowedStatuses, true)) $status = '';
 
 $where = [];
 $params = [];
-if (recycle_ready('user')) $where[] = 'deleted_at IS NULL';   // deleted users live in the Recycle Bin
+if (recycle_ready('user')) $where[] = 'deleted_at IS NULL';   // deleted users live in the Archive
 $binCount = recycle_count('user');
 if ($q !== '') {
     $roleHits = array_keys(array_filter(ROLES, fn($d) => stripos($d['label'], $q) !== false));   // so "manager" or "director" finds people by role name
@@ -67,7 +67,7 @@ include __DIR__ . '/../components/header.php';
       <p>Manage accounts, HR roles and account approvals. You can manage accounts below your own level.</p>
     </div>
     <div class="hero-actions">
-      <a class="btn btn-outline-secondary" href="<?= url('pages/recycle-bin.php?tab=users') ?>"><i class="bi bi-trash3"></i> Recycle bin<?= $binCount ? ' <span class="badge text-bg-secondary">' . $binCount . '</span>' : '' ?></a>
+      <a class="btn btn-outline-secondary" href="<?= url('pages/recycle-bin.php?tab=users') ?>"><i class="bi bi-archive"></i> Archive<?= $binCount ? ' <span class="badge text-bg-secondary">' . $binCount . '</span>' : '' ?></a>
       <button class="dash-btn primary" id="addBtn" type="button" data-bs-toggle="modal" data-bs-target="#userModal">
         <i class="bi bi-person-plus"></i> Add user
       </button>
@@ -75,7 +75,7 @@ include __DIR__ . '/../components/header.php';
   </header>
 
 <?php if (!recycle_ready('user')): ?>
-<div class="dash-alert warn flash-in" role="status"><i class="bi bi-trash3"></i><span><strong>Deleting users is switched off.</strong> Run <strong>connection/recycle_bin.sql</strong> once to turn on the Recycle bin. Nothing is ever erased by accident: Delete moves items to the bin, where they can be restored.</span></div>
+<div class="dash-alert warn flash-in" role="status"><i class="bi bi-archive"></i><span><strong>Deleting users is switched off.</strong> Run <strong>connection/recycle_bin.sql</strong> once to turn on the Archive. Nothing is ever erased by accident: Delete moves items to the bin, where they can be restored.</span></div>
 <?php endif; ?>
 
 <?php if (!roles_ready()): ?>
@@ -146,7 +146,7 @@ include __DIR__ . '/../components/header.php';
               <?php endif; ?>
               <?php if ((int)$u['id'] !== $me && recycle_ready('user') && can_manage_role($u['role'])): ?>
               <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delUserModal" data-id="<?= (int)$u['id'] ?>" data-name="<?= e($u['name']) ?>">
-                <i class="bi bi-trash3"></i> Delete
+                <i class="bi bi-archive"></i> Delete
               </button>
               <?php endif; ?>
             </td>
@@ -205,9 +205,9 @@ include __DIR__ . '/../components/header.php';
       <input type="hidden" name="csrf" value="<?= csrf() ?>">
       <input type="hidden" name="action" value="delete">
       <input type="hidden" name="id" value="">
-      <div class="modal-header"><h2 class="modal-title h5">Move user to Recycle bin</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-      <div class="modal-body">Move <strong class="js-name"></strong> to the Recycle bin? They can no longer sign in, but nothing is erased: you can restore the account from the Recycle bin<?= recycle_days() > 0 ? ' for ' . recycle_days() . ' days' : '' ?>.<div class="alert alert-danger form-msg d-none mt-3 mb-0"></div></div>
-      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger">Move to Recycle bin</button></div>
+      <div class="modal-header"><h2 class="modal-title h5">Archive user</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">Archive <strong class="js-name"></strong>? They can no longer sign in, but the account stays in the database. You can restore it from the Archive at any time.<div class="alert alert-danger form-msg d-none mt-3 mb-0"></div></div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger">Archive</button></div>
     </form>
   </div>
 </div>

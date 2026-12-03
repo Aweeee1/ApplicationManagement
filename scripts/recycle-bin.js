@@ -1,4 +1,4 @@
-// Recycle Bin page: fills the restore / delete-for-good / empty windows. The forms themselves are sent by crud.js.
+// Archive page: fills the Restore window. The forms themselves are sent by crud.js.
 (() => {
   document.querySelectorAll('.js-rb-modal').forEach(modal => {
     modal.addEventListener('show.bs.modal', ev => {
