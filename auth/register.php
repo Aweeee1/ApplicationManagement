@@ -70,7 +70,7 @@ include __DIR__ . '/../components/header.php';
   <section class="auth-intro">
     <h1 class="auth-title"><?= $first ? 'Create the administrator account' : 'Ask for a staff account' ?></h1>
     <p class="auth-lede"><?= $first
-      ? 'This is a new installation. The first account becomes the HR Director and can approve everyone else.'
+      ? 'This is a new installation. The first account becomes the Admin and can approve everyone else.'
       : 'For La Rose Noire HR staff. An administrator approves new accounts before they can be used.' ?></p>
     <?php if (!$first && !$closed): ?>
       <ol class="cr-steps auth-steps">

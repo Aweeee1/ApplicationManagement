@@ -168,6 +168,9 @@ try {
         // Retrieve the newly created application ID.
         $id = (int)$pdo->lastInsertId();
 
+        // Keep an encrypted copy of the key, so the Admin can look it up if the applicant loses it.
+        secret_store($pdo, $id, $key);
+
         // Remember which role this application is for.
         job_link_application($id, $f['position']);
 
@@ -236,8 +239,7 @@ $_SESSION['last_apply'] = time();
 
 throttle_hit('apply-ip', client_ip());
 
-// Return the original secret key to the applicant.
-// Only its hash is stored in the database.
+// Return the secret key to the applicant. The database keeps its hash and an encrypted copy (services/secret.php).
 json_out([
     'ok' => true,
     'message' => 'Thank you. We received your application and CV, and will be in touch.',

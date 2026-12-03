@@ -55,6 +55,41 @@
   const link = (href, text) => { const x = el('a', '', text); x.href = href; return x; };
 
   // Small "copy" button shown beside the email and phone number.
+  // ---- Secret key (Admin only: the attribute is only on the page for that role, and the server checks again) ----
+  const secretApi = modal.dataset.secretApi || '';
+  const secretBox = a => {
+    const box = el('div', 'sk-box');
+    const btn = el('button', 'btn btn-sm btn-outline-secondary');
+    btn.type = 'button';
+    btn.innerHTML = '<i class="bi bi-key" aria-hidden="true"></i> Show key';
+    const out = el('div', 'sk-out'); out.setAttribute('aria-live', 'polite');
+    const call = async action => {
+      btn.disabled = true;
+      try {
+        const res = await fetch(secretApi, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams({ csrf: csrfToken, action, id: a.id }) });
+        const d = await res.json().catch(() => ({ ok: false, message: 'The server had a problem (error ' + res.status + ').' }));
+        out.replaceChildren();
+        if (!d.ok) { out.append(el('span', 'text-danger small', d.message || 'Could not get the key.')); btn.disabled = false; return; }
+        if (!d.stored) {
+          out.append(el('span', 'small text-body-secondary d-block', d.message));
+          const reset = el('button', 'btn btn-sm btn-outline-danger mt-2'); reset.type = 'button';
+          reset.innerHTML = '<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Issue a new key';
+          reset.addEventListener('click', () => {
+            if (confirm('Issue a new secret key for ' + (a.applicant_name || 'this applicant') + '? Any old key stops working. Give the new key to the applicant yourself.')) call('reset');
+          });
+          out.append(reset); btn.hidden = true; return;
+        }
+        const code = el('code', 'sk-key', d.key);
+        out.append(code, copyBtn(d.key, 'secret key'));
+        out.append(el('span', 'small text-body-secondary d-block', (d.reset ? 'New key issued. ' : '') + (d.valid ? 'Lets the applicant change details until ' : 'Change window ended ') + d.expires + '. It always works for checking progress.'));
+        btn.hidden = true;
+      } catch (e) { out.replaceChildren(el('span', 'text-danger small', 'Could not reach the server.')); btn.disabled = false; }
+    };
+    btn.addEventListener('click', () => call('view'));
+    box.append(btn, out);
+    return box;
+  };
+
   const copyBtn = (value, what) => {
     const b = el('button', 'dp-copy');
     b.type = 'button';
@@ -373,7 +408,8 @@
       ['Position', a.position],
       ['Applicant no.', '#' + a.id],
       ['Source', a.source === 'public' ? 'Public careers page' : 'Added by staff' + (a.created_by_name ? ' (' + a.created_by_name + ')' : '')],
-      ...('owner_name' in a ? [['Owner', a.owner_name || 'Nobody yet']] : [])
+      ...('owner_name' in a ? [['Owner', a.owner_name || 'Nobody yet']] : []),
+      ...(secretApi ? [['Secret key', secretBox(a)]] : [])
     ]));
 
     // Interview card (only while one is scheduled)

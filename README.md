@@ -149,17 +149,17 @@ Accounts now have one of five roles, modelled on an HR department's chain of com
 
 | Level | Role (stored as) | What it can do |
 |---|---|---|
-| 5 | **HR Director** (`admin`) | Everything. Manages every account (including other directors), and is the only role that can **delete from the Recycle bin for good**. |
+| 5 | **Admin** (`admin`) | Everything. Manages every account (including other admins), and is the only role that can **delete from the Recycle bin for good**. |
 | 4 | **HR Manager** (`hr_manager`) | Manages **Jobs**, **Users** below their own level, **Audit logs**; can **delete applications** (to the bin) and **restore** items from the Recycle bin. |
 | 3 | **HR Supervisor** (`hr_supervisor`) | Can **shortlist, accept or reject** applications and receives **notifications** (the bell). |
 | 2 | **HR Officer** (`hr_officer`) | Recruiter: adds and edits applications and moves them through Pending, Reviewed, Scheduled for Interview and Interviewed. |
 | 1 | **HR Assistant** (`staff`) | Entry level: adds and edits application details. Cannot shortlist, accept or reject. New sign-ups start here. |
 
-**Set up once:** run `connection/roles.sql` in SSMS. It lets the users table store the three new roles. Existing accounts are untouched: your current administrators become HR Directors and your current staff become HR Assistants. Until it has been run, only HR Director and HR Assistant can be given out, and the Users page says so.
+**Set up once:** run `connection/roles.sql` in SSMS. It lets the users table store the three new roles. Existing accounts are untouched: your current administrators become Admins and your current staff become HR Assistants. Until it has been run, only Admin and HR Assistant can be given out, and the Users page says so.
 
 Rules for managing people (Users page):
-- You can only edit, approve or delete accounts **below your own level**, and only give out roles **below your own level**. HR Directors can manage everyone.
-- Nobody can change their own role or disable themselves, and at least one active HR Director must always exist.
+- You can only edit, approve or delete accounts **below your own level**, and only give out roles **below your own level**. Admins can manage everyone.
+- Nobody can change their own role or disable themselves, and at least one active Admin must always exist.
 - Shortlisting, accepting or rejecting an application needs HR Supervisor or above. Lower roles can still save an application that already has one of those decisions, as long as they leave the status alone.
 - Every permission is one line in `PERMS` in `services/roles.php` (the lowest level allowed). Change a number there to move a permission up or down; names and descriptions are in `ROLES` in the same file.
 
@@ -232,3 +232,9 @@ Run `connection/notifications_update.sql` once in SSMS. It lets the notification
 "Delete" on applications, users, roles and staff notes now only **archives** the item: it gets `deleted_at` and `deleted_by`, disappears from the normal lists, and stays in the database for good, with its CV, documents, status history and notes. The Recycle Bin page is now the **Archive** page (HR Manager and above), where items can be restored at any time. There is no "delete for good", no "empty", and no automatic clean-up after 30 days any more (`RECYCLE_DAYS` is no longer used).
 
 Run `connection/archive_update.sql` once. It lets staff notes be archived (until then, removing a note is switched off so none is erased) and adds a safety lock to the main tables: a `DELETE` on them, even typed by hand in SSMS, stops with a message and removes nothing. The script explains how an administrator can switch a lock off for a deliberate erase, such as a data-privacy request.
+
+## Stored secret keys and the Admin role
+
+The **HR Director** role is now called **Admin** (the stored value is still `admin`, so nothing changes for existing accounts).
+
+Run `connection/secret_keys_update.sql` once. From then on, each new application keeps its secret key **encrypted** in `secret_key_enc` (AES-256-GCM, with `SECRET_ENC_KEY` from `connection/config.php`; keep that value private and never change it, or stored keys can no longer be read). Only the Admin sees a **Show key** button in the applicant's details; each look-up is written to the audit log. Older applications only ever stored a one-way hash, so their keys cannot be recovered: the Admin can **Issue a new key** instead (the old key stops working and the 7-day change window starts again).

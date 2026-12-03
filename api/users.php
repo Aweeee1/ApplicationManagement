@@ -1,6 +1,6 @@
 <?php
 // User management (HR Manager and above): create, update (role/status/password), delete.
-// Everyone below the HR Director can only manage accounts strictly below their own level, and can only hand out lower roles.
+// Everyone below the Admin can only manage accounts strictly below their own level, and can only hand out lower roles.
 define('IS_API', true);
 require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../services/avatar.php';
@@ -30,7 +30,7 @@ if ($action === 'delete') {
     if (!recycle_ready('user')) fail('Deleting is switched off until the Archive is set up. Run connection/recycle_bin.sql in SSMS once.', 500);
     $u = find_user($pdo, $id);
     if (!can_manage_role($u['role'])) fail('You can only manage accounts below your own level (' . role_label(my_role()) . ').', 403);
-    if ($u['role'] === 'admin' && $u['status'] === 'active' && other_active_admins($pdo, $id) === 0) fail('At least one active HR Director is required.');
+    if ($u['role'] === 'admin' && $u['status'] === 'active' && other_active_admins($pdo, $id) === 0) fail('At least one active Admin is required.');
     // Nothing is erased: the account is only marked as deleted (it can no longer sign in) and can be restored from the Archive.
     $pdo->prepare('UPDATE dbo.apptrack_users SET deleted_at = SYSDATETIME(), deleted_by = ? WHERE id = ?')->execute([$me, $id]);
     audit('Deleted user', "#$id {$u['email']} (archived, kept in the database)");
@@ -70,7 +70,7 @@ if ($action === 'create') {
     if (!can_manage_role($u['role'])) fail('You can only manage accounts below your own level (' . role_label(my_role()) . ').', 403);
     if ($id === $me && ($role !== $u['role'] || $status !== 'active')) fail('You cannot change your own role or disable yourself.');
     $losesAdmin = $u['role'] === 'admin' && $u['status'] === 'active' && ($role !== 'admin' || $status !== 'active');
-    if ($losesAdmin && other_active_admins($pdo, $id) === 0) fail('At least one active HR Director is required.');
+    if ($losesAdmin && other_active_admins($pdo, $id) === 0) fail('At least one active Admin is required.');
     if ($pw !== '') {
         $pdo->prepare('UPDATE dbo.apptrack_users SET name=?, email=?, role=?, status=?, password_hash=? WHERE id=?')
             ->execute([$name, $email, $role, $status, hash_pw($pw), $id]);

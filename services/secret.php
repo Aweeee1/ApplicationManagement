@@ -1,6 +1,10 @@
 <?php
-// Applicant secret keys. After applying, the applicant is shown a key once. Only its SHA-256 hash is stored
-// (so a copy of the database cannot reveal anyone's key). The key works for SECRET_KEY_DAYS days.
+// Applicant secret keys. After applying, the applicant is shown a key once. The key works for SECRET_KEY_DAYS days.
+// Two things are stored:
+//   secret_hash      SHA-256 of the key, used to check a key when the applicant types it (cannot be turned back into the key)
+//   secret_key_enc   the key itself, encrypted (AES-256-GCM with SECRET_ENC_KEY from connection/config.php), so the
+//                    Admin can look it up for an applicant who lost it. Needs connection/secret_keys_update.sql.
+// A copy of the database alone still cannot reveal anyone's key: the encryption key lives in config.php, not in the database.
 const SECRET_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O or 1/I, so a handwritten key is easy to read back
 
 function secret_new(): string {   // 16 characters = 80 bits of randomness, shown as ABCD-EFGH-JKLM-NPQR
@@ -10,6 +14,36 @@ function secret_new(): string {   // 16 characters = 80 bits of randomness, show
 }
 function secret_normalize(string $k): string { return preg_replace('/[^A-Z2-9]/', '', strtoupper($k)); }   // ignores dashes, spaces and letter case
 function secret_hash(string $k): string { return hash('sha256', secret_normalize($k)); }
+
+// ---- stored (encrypted) keys ----
+function secret_store_ready(): bool {
+    static $ok = null;
+    if ($ok === null) {
+        try { $ok = defined('SECRET_ENC_KEY') && strlen(SECRET_ENC_KEY) >= 32 && function_exists('openssl_encrypt')
+                && (int)db()->query("SELECT CASE WHEN COL_LENGTH('dbo.apptrack_applications', 'secret_key_enc') IS NULL THEN 0 ELSE 1 END")->fetchColumn() === 1; }
+        catch (Throwable $e) { $ok = false; }
+    }
+    return $ok;
+}
+function secret_cipher_key(): string { return hash('sha256', SECRET_ENC_KEY, true); }
+// "v1:" + base64(12-byte IV + 16-byte tag + ciphertext)
+function secret_encrypt(string $key): ?string {
+    $iv = random_bytes(12); $tag = '';
+    $ct = openssl_encrypt($key, 'aes-256-gcm', secret_cipher_key(), OPENSSL_RAW_DATA, $iv, $tag);
+    return $ct === false ? null : 'v1:' . base64_encode($iv . $tag . $ct);
+}
+function secret_decrypt(?string $stored): ?string {
+    if (!$stored || !str_starts_with($stored, 'v1:')) return null;
+    $raw = base64_decode(substr($stored, 3), true);
+    if ($raw === false || strlen($raw) < 29) return null;
+    $pt = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', secret_cipher_key(), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+    return $pt === false ? null : $pt;
+}
+// Saves the encrypted copy of a key (does nothing until the column exists).
+function secret_store(PDO $pdo, int $appId, string $key): void {
+    if (!secret_store_ready()) return;
+    $pdo->prepare('UPDATE dbo.apptrack_applications SET secret_key_enc = ? WHERE id = ?')->execute([secret_encrypt($key), $appId]);
+}
 
 // Returns [application row or null, 'ok' | 'expired' | 'invalid'].
 function secret_find(string $key): array {

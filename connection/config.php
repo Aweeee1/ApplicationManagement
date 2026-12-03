@@ -19,6 +19,10 @@ const MIN_PASSWORD      = 10;   // minimum password length (length matters more 
 const RECYCLE_DAYS      = 0;    // not used any more: deleted items are archived and kept in the database for good (see services/recycle.php)
 
 // ---- Applicant secret key ----
+// Applicants' secret keys are also kept, encrypted with this value, so the Admin can look one up for an applicant who
+// lost theirs (services/secret.php). Keep it private, never change it once keys are stored (old keys could no longer
+// be read), and never put it in the database.
+const SECRET_ENC_KEY  = 'dfa9e0f13202f1132c253abbc946d5d95108e7e1190cc26ae2bc80ea73ce1627';
 const SECRET_KEY_DAYS = 7;      // after applying, the applicant gets a secret key that lets them change their application for this many days
 
 const STATUSES   = ['Pending', 'Reviewed', 'Scheduled for Interview', 'Interviewed', 'Shortlisted', 'Accepted', 'Rejected'];   // pipeline order; the last three are decisions (HR Supervisor and above)

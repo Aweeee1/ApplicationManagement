@@ -374,7 +374,7 @@ $api = url('api/applications.php');
     <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i> Save application</button></div>
   </form></div></div>
 
-<div class="modal fade" id="detailModal" tabindex="-1" aria-labelledby="detailTitle" aria-hidden="true" data-notes-api="<?= url('api/notes.php') ?>" data-docs-api="<?= url('api/documents.php') ?>" data-csrf="<?= csrf() ?>"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+<div class="modal fade" id="detailModal" tabindex="-1" aria-labelledby="detailTitle" aria-hidden="true" data-notes-api="<?= url('api/notes.php') ?>" data-docs-api="<?= url('api/documents.php') ?>"<?= can('secrets.view') ? ' data-secret-api="' . e(url('api/secret-key.php')) . '"' : '' ?> data-csrf="<?= csrf() ?>"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
   <div class="modal-content dp">
     <div class="modal-header dp-hero">
       <div class="dp-who"><span class="av dp-av" id="dAv" aria-hidden="true"></span>

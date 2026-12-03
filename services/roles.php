@@ -1,8 +1,8 @@
 <?php
 // User roles, based on an HR department's chain of command (highest first):
-//   HR Director  >  HR Manager  >  HR Supervisor  >  HR Officer  >  HR Assistant
+//   Admin  >  HR Manager  >  HR Supervisor  >  HR Officer  >  HR Assistant
 // The stored values 'admin' and 'staff' are kept as they were, so existing accounts keep working:
-// 'admin' is now shown as HR Director and 'staff' as HR Assistant. Three new values sit in between.
+// 'admin' is now shown as Admin and 'staff' as HR Assistant. Three new values sit in between.
 // Every permission below is "the lowest rank that may do it"; a higher rank can always do it too.
 // (Do not confuse these user roles with the job roles on the careers page.)
 const ROLES = [
@@ -13,9 +13,9 @@ const ROLES = [
     'hr_supervisor' => ['rank' => 3, 'label' => 'HR Supervisor', 'icon' => 'person-lines-fill', 'color' => 'info',
                         'desc' => 'Leads the team. Can also shortlist, accept or reject applications and receives notifications.'],
     'hr_manager'    => ['rank' => 4, 'label' => 'HR Manager',    'icon' => 'briefcase',       'color' => 'primary',
-                        'desc' => 'Runs recruitment. Also manages job openings, delete/restore, audit logs and user accounts below this level.'],
-    'admin'         => ['rank' => 5, 'label' => 'HR Director',   'icon' => 'shield-check',    'color' => 'dark',
-                        'desc' => 'Full control. Also manages every account, including other directors.'],
+                        'desc' => 'Runs recruitment. Also manages job openings, archive/restore, audit logs and user accounts below this level.'],
+    'admin'         => ['rank' => 5, 'label' => 'Admin',         'icon' => 'shield-check',    'color' => 'dark',
+                        'desc' => 'Full control. Also manages every account, including other admins, and is the only role that can look up an applicant\'s secret key.'],
 ];
 
 // permission => lowest rank allowed
@@ -25,12 +25,13 @@ const PERMS = [
     'applications.export' => 2,   // download the applications list as a CSV file
     'applications.delete' => 4,   // archive an application (it is kept, and can be restored)
     'jobs.manage'         => 4,   // the Jobs page
-    'users.manage'        => 4,   // the Users page (only accounts below your own level, unless you are the Director)
+    'users.manage'        => 4,   // the Users page (only accounts below your own level, unless you are the Admin)
     'audit.view'          => 4,   // the Audit logs page
     'recycle.view'        => 4,   // open the Archive and restore items
     'documents.view_id'   => 2,   // open and upload applicants' ID documents (sensitive personal data)
     'calendar.view'       => 1,   // the interview Calendar page
-    'analytics.view'      => 2,   // the Analytics page (hiring figures for the whole team)
+    'analytics.view'      => 2,
+    'secrets.view'        => 5,   // look up or reissue an applicant's secret key (Admin only; every look-up is in the audit log)   // the Analytics page (hiring figures for the whole team)
 ];
 
 function role_rank(?string $role): int { return ROLES[$role ?? '']['rank'] ?? 0; }
@@ -74,7 +75,7 @@ function roles_ready(): bool {
 }
 
 // Can the signed-in person edit, approve or delete an account that has this role?
-// Directors can manage everyone; everyone else only accounts strictly below their own level.
+// Admins can manage everyone; everyone else only accounts strictly below their own level.
 function can_manage_role(string $target): bool {
     $me = role_rank(my_role());
     if (!can('users.manage')) return false;

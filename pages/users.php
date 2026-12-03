@@ -14,7 +14,7 @@ $params = [];
 if (recycle_ready('user')) $where[] = 'deleted_at IS NULL';   // deleted users live in the Archive
 $binCount = recycle_count('user');
 if ($q !== '') {
-    $roleHits = array_keys(array_filter(ROLES, fn($d) => stripos($d['label'], $q) !== false));   // so "manager" or "director" finds people by role name
+    $roleHits = array_keys(array_filter(ROLES, fn($d) => stripos($d['label'], $q) !== false));   // so "manager" or "admin" finds people by role name
     $where[] = '(name LIKE ? OR email LIKE ? OR role LIKE ?' . ($roleHits ? " OR role IN ('" . implode("','", $roleHits) . "')" : '') . ')';
     array_push($params, "%$q%", "%$q%", "%$q%");
 }
@@ -79,7 +79,7 @@ include __DIR__ . '/../components/header.php';
 <?php endif; ?>
 
 <?php if (!roles_ready()): ?>
-<div class="dash-alert warn flash-in" role="status"><i class="bi bi-diagram-3"></i><span><strong>The HR roles need a one-time setup.</strong> Run <strong>connection/roles.sql</strong> in SSMS to turn on HR Manager, HR Supervisor and HR Officer. Until then only HR Director and HR Assistant can be given out.</span></div>
+<div class="dash-alert warn flash-in" role="status"><i class="bi bi-diagram-3"></i><span><strong>The HR roles need a one-time setup.</strong> Run <strong>connection/roles.sql</strong> in SSMS to turn on HR Manager, HR Supervisor and HR Officer. Until then only Admin and HR Assistant can be given out.</span></div>
 <?php endif; ?>
 
   <section class="kpi-strip" style="--tiles:4" aria-label="User totals">

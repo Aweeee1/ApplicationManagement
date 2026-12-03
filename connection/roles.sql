@@ -6,13 +6,13 @@
    The users table stores a role per account. Until now it only allowed 'admin' and 'staff'. This script lets it store
    the full HR chain of command (highest first):
 
-       admin          HR Director     (your existing administrators; nothing changes for them)
+       admin          Admin     (your existing administrators; nothing changes for them)
        hr_manager     HR Manager
        hr_supervisor  HR Supervisor
        hr_officer     HR Officer
        staff          HR Assistant    (your existing staff; nothing changes for them)
 
-   Existing accounts are not touched. Until this script is run, the Users page only offers Director and Assistant.
+   Existing accounts are not touched. Until this script is run, the Users page only offers Admin and Assistant.
    =========================================================================== */
 
 USE LRNPH_OJT;

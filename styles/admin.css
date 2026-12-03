@@ -770,3 +770,7 @@ tr.row-picked > td { background: color-mix(in srgb, var(--d-acc) 10%, transparen
   .row-actions { width: 1%; }
   .dtable td, .dtable th { padding-left: .5rem; padding-right: .5rem; }
 }
+
+/* Secret key in the applicant details (Admin only) */
+.sk-out { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
+.sk-key { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1rem; letter-spacing: .06em; color: var(--d-text); background: color-mix(in srgb, var(--d-text) 6%, transparent); padding: .2rem .5rem; border-radius: 6px; }
