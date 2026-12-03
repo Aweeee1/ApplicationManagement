@@ -1,4 +1,12 @@
 <?php
+// API replies must be pure JSON. Anything printed before the answer (a PHP warning, a stray space or byte-order mark
+// in a file) is held back here and thrown away by json_out(), which also writes it to the PHP error log.
+if (defined('IS_API')) ob_start();
+// PHP warnings are written to a log file, never into a reply. On IIS, warnings that go to the default error output
+// are added to the end of the page, which breaks the JSON that the forms read.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+if ((string)ini_get('error_log') === '') ini_set('error_log', rtrim(sys_get_temp_dir(), '\\/') . DIRECTORY_SEPARATOR . 'apptrack-php-errors.log');
 
 require_once __DIR__ . '/../connection/config.php';
 require_once __DIR__ . '/../connection/db.php';

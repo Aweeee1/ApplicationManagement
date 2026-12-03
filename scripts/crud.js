@@ -135,9 +135,27 @@
         return;
       }
 
+      // Read the reply as text first. If the server printed a PHP warning before its answer, the answer is still
+      // found (it always starts with {"ok"), and the extra text is shown in the console so it can be fixed.
+      const raw = await res.text();
       let data;
-      try { data = await res.json(); }
-      catch (e) { data = { ok: false, message: 'The server had a problem (error ' + res.status + '). Please try again in a moment.' }; }
+      try { data = JSON.parse(raw); }
+      catch (e) {
+        // Take just the JSON object that starts at {"ok" (text may come before or after it).
+        const at = raw.indexOf('{"ok"');
+        data = null;
+        if (at >= 0) {
+          let depth = 0, inStr = false, esc = false, end = -1;
+          for (let i = at; i < raw.length; i++) {
+            const c = raw[i];
+            if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+            if (c === '"') inStr = true; else if (c === '{') depth++; else if (c === '}' && --depth === 0) { end = i + 1; break; }
+          }
+          try { if (end > 0) data = JSON.parse(raw.slice(at, end)); } catch (e2) { data = null; }
+        }
+        console.error('Form reply from ' + form.dataset.api + ' (HTTP ' + res.status + ') was not plain JSON. Start of the reply:\n' + raw.slice(0, 1500));
+        if (!data || at < 0) data = { ok: false, message: 'The server had a problem (error ' + res.status + '). Please try again in a moment.' };
+      }
 
       if (data.ok) {
 

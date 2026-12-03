@@ -51,7 +51,8 @@ $ini = fn(string $n): string => strtoupper(mb_substr(trim($n) ?: '?', 0, 1));
 
 // The hiring stages in order, then the decisions (which need HR Supervisor or above).
 $decisions = ['Shortlisted', 'Accepted', 'Rejected'];
-$inProgress = array_values(array_diff(STATUSES, $decisions));
+if (withdraw_ready()) $decisions[] = 'Withdrawn';   // the applicant pulled out (shown with the outcomes)
+$inProgress = array_values(array_diff(STATUSES, $decisions, ['Withdrawn']));
 $stage = function (string $s) use ($counts, $total): string {
     $n = $counts[$s] ?? 0;
     $pct = $total ? round($n / $total * 100) : 0;
@@ -104,7 +105,7 @@ $stage = function (string $s) use ($counts, $total): string {
       <div class="db-stage-row" style="--n:<?= count($inProgress) ?>"><?php foreach ($inProgress as $s) echo $stage($s); ?></div>
     </div>
     <div class="db-stage-group">
-      <h3>Decisions</h3>
+      <h3><?= withdraw_ready() ? 'Decisions and withdrawals' : 'Decisions' ?></h3>
       <div class="db-stage-row" style="--n:<?= count($decisions) ?>"><?php foreach ($decisions as $s) echo $stage($s); ?></div>
     </div>
   </div>

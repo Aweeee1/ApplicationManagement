@@ -73,6 +73,7 @@ function mail_send(string $to, string $toName, string $subject, string $text, st
 // Staff reasons and status notes are internal, so they are never put in the applicant's email.
 function interview_mail(int $appId, ?array $current, ?array $iv, string $newStatus): string {
     if (mail_mode() === 'off') return '';
+    if ($newStatus === 'Withdrawn') return '';   // the applicant withdrew; withdraw_mail() confirms it instead
     // Which kind of email, if any
     $kind = '';
     if ($newStatus === STATUS_SCHEDULED && $iv) {
@@ -127,4 +128,27 @@ function interview_mail(int $appId, ?array $current, ?array $iv, string $newStat
     [$ok, $why] = mail_send((string)$a['email'], (string)$a['applicant_name'], $subject, $text, $html, $appId, 'interview_' . $kind);
     if ($ok) return $why === 'test' ? 'Test mode: the email to the applicant was logged, not sent.' : 'The applicant was emailed.';
     return 'The applicant could not be emailed (' . $why . '), so please contact them yourself.';
+}
+
+// ---- Withdrawal confirmation to the applicant ----
+// Sent after the applicant withdraws on the careers page. Says nothing internal (no notes, no reasons from staff).
+function withdraw_mail(int $appId): void {
+    if (mail_mode() === 'off') return;
+    $st = db()->prepare('SELECT applicant_name, first_name, email, position FROM dbo.apptrack_applications WHERE id = ?');
+    $st->execute([$appId]);
+    $a = $st->fetch();
+    if (!$a || !$a['email']) return;
+    $first = trim((string)($a['first_name'] ?: explode(' ', trim((string)$a['applicant_name']))[0]));
+    $role = (string)$a['position'];
+    $lines = [
+        'We have received your request, and your application for the ' . $role . ' role has been withdrawn. We have stopped reviewing it, and any interview booked for you has been cancelled.',
+        'Thank you for your interest in La Rose Noire. You are welcome to apply again for this or any other role on our careers page.',
+        'If you did not ask for this, please reply to this email.',
+    ];
+    $text = 'Dear ' . $first . ",\n\n" . implode("\n\n", $lines) . "\n\nLa Rose Noire Recruitment";
+    $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#2a1f23;max-width:560px">'
+          . '<p>Dear ' . e($first) . ',</p>'
+          . implode('', array_map(fn($l) => '<p style="margin:0 0 12px">' . e($l) . '</p>', $lines))
+          . '<p style="margin-top:20px">La Rose Noire Recruitment</p></div>';
+    mail_send((string)$a['email'], (string)$a['applicant_name'], 'Your application for ' . $role . ' has been withdrawn', $text, $html, $appId, 'application_withdrawn');
 }

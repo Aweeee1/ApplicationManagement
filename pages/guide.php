@@ -90,7 +90,7 @@ ob_start(); ?>
 <div class="table-responsive"><table class="table gd-table">
   <thead><tr><th>From</th><th>Can move to</th></tr></thead>
   <tbody>
-  <?php foreach (STATUS_FLOW as $from => $to): ?>
+  <?php foreach (status_flow() as $from => $to): ?>
     <tr><td><?= badge($from) ?></td><td><?= implode(' ', array_map('badge', $to)) ?></td></tr>
   <?php endforeach; ?>
   </tbody>
@@ -98,6 +98,7 @@ ob_start(); ?>
 <ul>
   <li><strong>Shortlisted, Accepted and Rejected</strong> are decisions: <?= e($who('applications.decide')) ?>.</li>
   <li>When you change a status you can add a short <strong>note</strong>; it is kept in the status history with your name and the time.</li>
+  <?php if (withdraw_ready()): ?><li><strong>Withdrawn</strong> means the applicant pulled out. Applicants can do this themselves on the careers page (Check my application, with their secret key); their booked interview is cancelled and you get a bell notification with their reason, if they gave one. If an applicant tells you by phone or email instead, set the status to Withdrawn yourself. A withdrawn applicant can apply again, and Withdrawn can be moved back to Reviewed if they change their mind.</li><?php endif; ?>
   <li>Moving an application away from <em>Scheduled for Interview</em> closes its interview: it is marked completed if the status becomes Interviewed, otherwise cancelled (and the interviewer is told).</li>
 </ul>
 <?php $sStatus = ob_get_clean();

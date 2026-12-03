@@ -194,3 +194,11 @@
 .ap-next-list strong { color: var(--cr-ink); }
 .cr-d-body .cr-similar li { padding-left: 0; margin: 0; }
 .cr-d-body .cr-similar li::before { content: none; }
+
+/* Withdraw my application (Check my application pop-up) */
+.ap-withdraw { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--cr-line); }
+.ap-withdraw .ap-edit-title { margin-bottom: .35rem; }
+.ap-withdraw-confirm { margin-top: .9rem; padding: 1rem; border: 1px solid var(--bs-danger-border-subtle, #f1aeb5); border-radius: 10px; background: var(--bs-danger-bg-subtle, #f8d7da); }
+.ap-withdraw-confirm .form-label { font-weight: 600; }
+.ap-readonly + .ap-readonly { margin-top: .75rem; }
+@media (max-width: 575.98px) { .ap-withdraw-confirm .btn { width: 100%; } }

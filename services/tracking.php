@@ -25,20 +25,56 @@ const STATUS_SCHEDULED = 'Scheduled for Interview';
 // (for example to change an interview time). Edit this list to change the rules; the Edit window and the
 // bulk "Change status" both follow it. Adding a new application may start at any status (for back-filled records).
 const STATUS_FLOW = [
-    'Pending'                 => ['Reviewed', 'Scheduled for Interview', 'Rejected'],
-    'Reviewed'                => ['Pending', 'Scheduled for Interview', 'Shortlisted', 'Rejected'],
-    'Scheduled for Interview' => ['Reviewed', 'Interviewed', 'Rejected'],                       // Reviewed = interview called off
-    'Interviewed'             => ['Scheduled for Interview', 'Shortlisted', 'Accepted', 'Rejected'], // another interview round
-    'Shortlisted'             => ['Scheduled for Interview', 'Accepted', 'Rejected'],
-    'Accepted'                => ['Shortlisted', 'Rejected'],                                   // offer withdrawn or declined
+    'Pending'                 => ['Reviewed', 'Scheduled for Interview', 'Rejected', 'Withdrawn'],
+    'Reviewed'                => ['Pending', 'Scheduled for Interview', 'Shortlisted', 'Rejected', 'Withdrawn'],
+    'Scheduled for Interview' => ['Reviewed', 'Interviewed', 'Rejected', 'Withdrawn'],          // Reviewed = interview called off
+    'Interviewed'             => ['Scheduled for Interview', 'Shortlisted', 'Accepted', 'Rejected', 'Withdrawn'], // another interview round
+    'Shortlisted'             => ['Scheduled for Interview', 'Accepted', 'Rejected', 'Withdrawn'],
+    'Accepted'                => ['Shortlisted', 'Rejected', 'Withdrawn'],                      // offer withdrawn, or declined by the applicant
     'Rejected'                => ['Reviewed'],                                                  // reopen for another look
+    'Withdrawn'               => ['Reviewed'],                                                  // the applicant asked to come back
 ];
+const STATUS_WITHDRAWN = 'Withdrawn';
+// Reasons the applicant can pick when withdrawing (optional). Shown on the careers page and kept in the status history.
+const WITHDRAW_REASONS = ['I accepted another job offer', 'The role is no longer a good fit for me', 'The schedule or location does not work for me', 'Personal reasons'];
+
+// Withdrawn needs connection/withdraw_update.sql (the new status, and withdrawn_at). Until then it is never offered.
+function withdraw_ready(): bool {
+    static $ok = null;
+    if ($ok === null) {
+        try { $ok = (int)db()->query("SELECT CASE WHEN COL_LENGTH('dbo.apptrack_applications', 'withdrawn_at') IS NULL THEN 0 ELSE 1 END")->fetchColumn() === 1; }
+        catch (Throwable $e) { $ok = false; }
+    }
+    return $ok;
+}
+// The statuses that can be used right now (Withdrawn only once the database allows it).
+function status_list(): array {
+    return withdraw_ready() ? STATUSES : array_values(array_diff(STATUSES, [STATUS_WITHDRAWN]));
+}
+// STATUS_FLOW as it applies right now (the Edit window reads this).
+function status_flow(): array {
+    if (withdraw_ready()) return STATUS_FLOW;
+    $f = STATUS_FLOW; unset($f[STATUS_WITHDRAWN]);
+    return array_map(fn($to) => array_values(array_diff($to, [STATUS_WITHDRAWN])), $f);
+}
+// Keeps withdrawn_at in step when staff set or clear Withdrawn (for example after a phone call from the applicant).
+function withdraw_stamp(PDO $pdo, int $appId, string $status): void {
+    if (!withdraw_ready()) return;
+    $pdo->prepare($status === STATUS_WITHDRAWN
+        ? 'UPDATE dbo.apptrack_applications SET withdrawn_at = ISNULL(withdrawn_at, GETDATE()) WHERE id = ?'
+        : 'UPDATE dbo.apptrack_applications SET withdrawn_at = NULL WHERE id = ? AND withdrawn_at IS NOT NULL')->execute([$appId]);
+}
+// Whether the applicant can still withdraw (not when it is already closed).
+function applicant_can_withdraw(array $app): bool {
+    return withdraw_ready() && !in_array((string)($app['status'] ?? ''), ['Rejected', STATUS_WITHDRAWN], true);
+}
 
 // The statuses an application can be given next (its current status first). An old status that is not in
 // STATUS_FLOW is not blocked, so legacy records can always be moved on.
 function status_next(string $from): array {
-    if (!isset(STATUS_FLOW[$from])) return STATUSES;
-    return array_values(array_unique(array_merge([$from], STATUS_FLOW[$from])));
+    $flow = status_flow();
+    if (!isset($flow[$from])) return status_list();
+    return array_values(array_unique(array_merge([$from], $flow[$from])));
 }
 function status_can_move(string $from, string $to): bool {
     return in_array($to, status_next($from), true);
@@ -211,6 +247,19 @@ function applicant_progress(array $app): array {
             }
             $everScheduled = isset($first[STATUS_SCHEDULED]) || isset($first['Interviewed']);
         } catch (Throwable $e) { error_log('applicant_progress: ' . $e->getMessage()); }
+    }
+
+    if ($status === STATUS_WITHDRAWN) {   // what they had reached before withdrawing, then "Withdrawn"
+        $steps = [['key' => 'received', 'title' => 'Application received', 'state' => 'done', 'date' => $fmt($app['created_at'] ?? null), 'text' => 'We had your details and CV.']];
+        $steps[] = $reviewedAt && array_diff(array_keys($first), ['Pending', STATUS_WITHDRAWN])
+            ? ['key' => 'reviewed', 'title' => 'Reviewed by our team', 'state' => 'done', 'date' => $fmt($reviewedAt), 'text' => '']
+            : ['key' => 'reviewed', 'title' => 'Review', 'state' => 'skipped', 'date' => '', 'text' => ''];
+        $steps[] = isset($first['Interviewed'])
+            ? ['key' => 'interview', 'title' => 'Interview', 'state' => 'done', 'date' => $fmt($first['Interviewed']), 'text' => '']
+            : ['key' => 'interview', 'title' => 'Interview', 'state' => 'skipped', 'date' => '', 'text' => $everScheduled ? 'Your booked interview was cancelled.' : ''];
+        $steps[] = ['key' => 'decision', 'title' => 'Withdrawn', 'state' => 'done', 'date' => $fmt($app['withdrawn_at'] ?? ($first[STATUS_WITHDRAWN] ?? null)),
+            'text' => 'You withdrew this application, so we have stopped reviewing it. Thank you for your interest in La Rose Noire. You are welcome to apply again at any time.'];
+        return ['summary' => 'Withdrawn', 'final' => true, 'steps' => $steps];
     }
 
     $rank = ['Pending' => 0, 'Reviewed' => 1, STATUS_SCHEDULED => 2, 'Interviewed' => 3, 'Shortlisted' => 4, 'Accepted' => 5, 'Rejected' => 5];

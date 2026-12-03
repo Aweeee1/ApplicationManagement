@@ -110,6 +110,7 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
                 $curIv = tbl_ready('apptrack_interviews') ? interview_current($aid) : null;
                 $pdo->prepare('UPDATE dbo.apptrack_applications SET status = ? WHERE id = ?')->execute([$newStatus, $aid]);
                 status_log($aid, $r0['status'], $newStatus, $note);
+                withdraw_stamp($pdo, $aid, $newStatus);
                 interview_apply($aid, $newStatus, null, $curIv);   // an open interview is completed or cancelled, same as when editing one by one
                 if ($curIv) $ivBefore[] = [$aid, $r0['applicant_name'], (string)$r0['position'], $curIv];
                 $changed[] = $aid;
@@ -227,6 +228,7 @@ try {
             if ($ownerOn) $pdo->prepare('UPDATE dbo.apptrack_applications SET assigned_to = ? WHERE id = ?')->execute([$owner, $id]);
             job_link_application($id, $f['position']);
             if (($existing['status'] ?? '') !== $f['status']) status_log($id, $existing['status'] ?? null, $f['status'], $statusNote);
+            if (($existing['status'] ?? '') !== $f['status']) withdraw_stamp($pdo, $id, $f['status']);
             interview_apply($id, $f['status'], $iv, $curIv);
             // A new CV becomes the current one; the replaced CV stays listed as an older version.
             if ($newCv) doc_record($pdo, $id, 'cv', $cvFile, (string)$cvName, 'staff',

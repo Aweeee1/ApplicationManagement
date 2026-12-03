@@ -18,6 +18,20 @@ function csrf_ok(): bool { return hash_equals($_SESSION['csrf'] ?? '', $_POST['c
 function json_out(array $data, int $code = 200) {
     // Never answer while a transaction is still open: whatever it started is undone, so nothing is half-saved.
     if (!empty($GLOBALS['db_tx_open'])) { try { $p = db(); if ($p->inTransaction()) $p->rollBack(); } catch (Throwable $e) {} $GLOBALS['db_tx_open'] = false; }
+    // Drop anything printed before the answer (see auth/session.php), so the reply is always valid JSON.
+    while (ob_get_level() > 0) {
+        $junk = (string)ob_get_clean();
+        if (trim($junk) !== '') error_log('json_out: discarded output before JSON: ' . mb_substr(trim(strip_tags($junk)), 0, 800));
+    }
+    // IIS (the company server) swaps PHP's 4xx replies for its own HTML error page, so the browser never sees the
+    // message ("error 422" instead of "Please enter a mobile number that starts with 09"). There, a refused request is
+    // answered as 200 with ok:false, which every page already checks. 401 (signed out) keeps its code: pages use it to
+    // go to the sign-in page. The real code is still sent in the X-App-Status header for debugging.
+    if ($code >= 400 && $code < 500 && $code !== 401 && stripos((string)($_SERVER['SERVER_SOFTWARE'] ?? ''), 'iis') !== false) {
+        header('X-App-Status: ' . $code);
+        $data += ['status' => $code];
+        $code = 200;
+    }
     http_response_code($code);
     header('Content-Type: application/json');
     echo json_encode($data);
@@ -89,9 +103,9 @@ function pref_on(string $accent): string { return $accent === '#f4b6cc' ? '#1a0a
 // CSS-friendly name for a status: "Scheduled for Interview" -> "scheduled-for-interview" (used for the st-... colour classes).
 function status_slug(string $status): string { return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($status)), '-'); }
 function badge(string $status): string {
-    $c = ['Pending' => 'secondary', 'Reviewed' => 'info', 'Shortlisted' => 'primary', 'Scheduled for Interview' => 'warning', 'Interviewed' => 'primary', 'Accepted' => 'success', 'Rejected' => 'danger',
+    $c = ['Pending' => 'secondary', 'Reviewed' => 'info', 'Shortlisted' => 'primary', 'Scheduled for Interview' => 'warning', 'Interviewed' => 'primary', 'Accepted' => 'success', 'Rejected' => 'danger', 'Withdrawn' => 'secondary',
           'active' => 'success', 'disabled' => 'secondary', 'pending' => 'warning', 'admin' => 'dark', 'staff' => 'light', 'hr_manager' => 'primary', 'hr_supervisor' => 'info', 'hr_officer' => 'secondary'];
-    $i = ['Pending' => 'hourglass-split', 'Reviewed' => 'clipboard-check', 'Shortlisted' => 'star', 'Scheduled for Interview' => 'calendar-event', 'Interviewed' => 'chat-dots', 'Accepted' => 'check-circle', 'Rejected' => 'x-circle',
+    $i = ['Pending' => 'hourglass-split', 'Reviewed' => 'clipboard-check', 'Shortlisted' => 'star', 'Scheduled for Interview' => 'calendar-event', 'Interviewed' => 'chat-dots', 'Accepted' => 'check-circle', 'Rejected' => 'x-circle', 'Withdrawn' => 'box-arrow-left',
           'active' => 'check-circle', 'disabled' => 'slash-circle', 'pending' => 'hourglass-split', 'admin' => 'shield-check', 'staff' => 'person', 'hr_manager' => 'briefcase', 'hr_supervisor' => 'person-lines-fill', 'hr_officer' => 'person-check']; // icon + word, so color is never the only clue
     // Application stages also get their own colour class (bs-pending, bs-accepted, ...), set in styles/admin.css.
     $stage = in_array($status, STATUSES, true) ? ' bs-' . status_slug($status) : '';

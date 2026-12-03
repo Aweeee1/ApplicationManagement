@@ -221,7 +221,7 @@ $api = url('api/applications.php');
   <nav class="chips" aria-label="Filter by status">
     <?php $qs0 = fn(string $s) => $link(['status' => $s, 'page' => null]); ?>
     <a class="chip <?= $status === '' ? 'on' : '' ?>" href="<?= e($qs0('')) ?>" <?= $status === '' ? 'aria-current="true"' : '' ?>><span class="dot"></span>All <b><?= $allCount ?></b></a>
-    <?php foreach (STATUSES as $s): ?><a class="chip st-<?= status_slug($s) ?> <?= $status === $s ? 'on' : '' ?>" href="<?= e($qs0($s)) ?>" <?= $status === $s ? 'aria-current="true"' : '' ?>><span class="dot"></span><?= e($s) ?> <b><?= $cnt[$s] ?></b></a><?php endforeach; ?>
+    <?php foreach (status_list() as $s): ?><a class="chip st-<?= status_slug($s) ?> <?= $status === $s ? 'on' : '' ?>" href="<?= e($qs0($s)) ?>" <?= $status === $s ? 'aria-current="true"' : '' ?>><span class="dot"></span><?= e($s) ?> <b><?= $cnt[$s] ?></b></a><?php endforeach; ?>
   </nav>
   <div class="quick-views" aria-label="Quick views">
     <?php if ($ownerOn): ?><a class="chip <?= $owner === 'me' ? 'on' : '' ?>" href="<?= e($link(['owner' => $owner === 'me' ? null : 'me', 'page' => null])) ?>" <?= $owner === 'me' ? 'aria-current="true"' : '' ?>><i class="bi bi-person-check" aria-hidden="true"></i> My applications <b><?= $myCount ?></b></a><?php endif; ?>
@@ -250,7 +250,7 @@ $api = url('api/applications.php');
 <div class="bulk-bar d-none" id="bulkBar" role="region" aria-label="Bulk actions" data-api="<?= $api ?>" data-csrf="<?= csrf() ?>" data-me="<?= $myId ?>">
   <strong id="bulkCount" role="status" aria-live="polite">0 selected</strong>
   <label class="visually-hidden" for="bulkStatus">Change the status of the selected applications to</label>
-  <select class="form-select form-select-sm" id="bulkStatus"><option value="">Change status to…</option><?php foreach (STATUSES as $s0): if ($s0 === STATUS_SCHEDULED) continue; if (in_array($s0, ['Shortlisted', 'Accepted', 'Rejected'], true) && !can('applications.decide')) continue; ?><option value="<?= e($s0) ?>"><?= e($s0) ?></option><?php endforeach; ?></select>
+  <select class="form-select form-select-sm" id="bulkStatus"><option value="">Change status to…</option><?php foreach (status_list() as $s0): if ($s0 === STATUS_SCHEDULED) continue; if (in_array($s0, ['Shortlisted', 'Accepted', 'Rejected'], true) && !can('applications.decide')) continue; ?><option value="<?= e($s0) ?>"><?= e($s0) ?></option><?php endforeach; ?></select>
   <button type="button" class="btn btn-sm btn-primary" id="bulkApply" disabled>Apply</button>
   <?php if ($ownerOn): ?>
   <label class="visually-hidden" for="bulkOwner">Assign the selected applications to</label>
@@ -338,7 +338,7 @@ $api = url('api/applications.php');
 
         <div class="col-md-6"><label class="form-label" for="app-position">Position <span class="req" aria-hidden="true">*</span></label><select class="form-select" id="app-position" name="position" required><option value="" disabled selected>Choose a position…</option>
           <?php foreach ($jobGroups as $dept => $titles): ?><optgroup label="<?= e($dept) ?>"><?php foreach ($titles as $t): ?><option value="<?= e($t) ?>"><?= e($t) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></div>
-        <div class="col-md-6"><label class="form-label" for="app-status">Status</label><select class="form-select" id="app-status" name="status" data-flow="<?= e(json_encode(STATUS_FLOW)) ?>" aria-describedby="app-statusFlowHelp"><?php foreach (STATUSES as $s): ?><option><?= $s ?></option><?php endforeach; ?></select><div id="app-statusFlowHelp" class="form-text d-none">Only the next steps for this application can be chosen.</div><?php if (!can('applications.decide')): ?><div class="form-text">Shortlisting, accepting or rejecting needs <?= e(perm_role_label('applications.decide')) ?> or above.</div><?php endif; ?></div>
+        <div class="col-md-6"><label class="form-label" for="app-status">Status</label><select class="form-select" id="app-status" name="status" data-flow="<?= e(json_encode(status_flow())) ?>" aria-describedby="app-statusFlowHelp"><?php foreach (status_list() as $s): ?><option><?= $s ?></option><?php endforeach; ?></select><div id="app-statusFlowHelp" class="form-text d-none">Only the next steps for this application can be chosen.</div><?php if (!can('applications.decide')): ?><div class="form-text">Shortlisting, accepting or rejecting needs <?= e(perm_role_label('applications.decide')) ?> or above.</div><?php endif; ?></div>
 
         <?php if ($ownerOn): ?>
         <div class="col-md-6"><label class="form-label" for="app-assigned_to">Owner</label><select class="form-select" id="app-assigned_to" name="assigned_to" aria-describedby="app-ownerHelp"><option value="">Nobody yet</option><option value="<?= $myId ?>" selected>Me (<?= e($owners[$myId] ?? ($_SESSION['user']['name'] ?? '')) ?>)</option><?php foreach ($owners as $oid => $on0): if ($oid === $myId) continue; ?><option value="<?= $oid ?>"><?= e($on0) ?></option><?php endforeach; ?></select><div id="app-ownerHelp" class="form-text">The recruiter who follows this application up. If you choose someone else, they get a notification.</div></div>

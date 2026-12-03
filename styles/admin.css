@@ -882,3 +882,11 @@ html[data-contrast="1"][data-bs-theme="dark"] body.admin-page { --bs-body-color:
 [data-bs-theme="dark"] .chips .chip:not([class*="st-"]) { --c: #94a3b8; }
 .quick-views .chip { --c: var(--t-info); }                         /* My applications, Interviews in the next 7 days, Possible duplicates */
 .quick-views .chip i { color: var(--c); }
+
+/* Withdrawn: the applicant pulled out. A warm neutral, so it reads as "closed" without looking like a rejection. */
+body.admin-page { --c-withdrawn: #78716c; }
+[data-bs-theme="dark"] body.admin-page { --c-withdrawn: #a8a29e; }
+.st-withdrawn, .chips .chip.st-withdrawn { --c: var(--c-withdrawn); }
+.admin-page .badge.bs-withdrawn { --b: var(--c-withdrawn); }
+.dp-step.withdrawn .dp-dot { background: var(--c-withdrawn); border-color: var(--c-withdrawn); color: #fff; box-shadow: none; }
+.dp-step.withdrawn { color: var(--d-text); }

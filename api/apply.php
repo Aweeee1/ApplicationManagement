@@ -78,11 +78,11 @@ if (!in_array($f['position'], job_titles(), true)) {
     ], 422);
 }
 
-// The same email address cannot apply twice for the same role (a Rejected application does not count, so people can re-apply).
+// The same email address cannot apply twice for the same role (a Rejected or Withdrawn application does not count, so people can re-apply).
 // A matching phone number alone is accepted; staff see a "Possible duplicate" badge on the list instead.
 if (DUPLICATE_BLOCK_PUBLIC) {
     foreach (find_duplicates($f['email'], '', $f['position']) as $dup) {
-        if ($dup['status'] === 'Rejected') continue;
+        if (in_array($dup['status'], ['Rejected', 'Withdrawn'], true)) continue;   // closed applications do not block a new one
         json_out([
             'ok' => false,
             'duplicate' => true,

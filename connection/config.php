@@ -25,7 +25,7 @@ const RECYCLE_DAYS      = 0;    // not used any more: deleted items are archived
 const SECRET_ENC_KEY  = 'dfa9e0f13202f1132c253abbc946d5d95108e7e1190cc26ae2bc80ea73ce1627';
 const SECRET_KEY_DAYS = 7;      // after applying, the applicant gets a secret key that lets them change their application for this many days
 
-const STATUSES   = ['Pending', 'Reviewed', 'Scheduled for Interview', 'Interviewed', 'Shortlisted', 'Accepted', 'Rejected'];   // pipeline order; the last three are decisions (HR Supervisor and above)
+const STATUSES   = ['Pending', 'Reviewed', 'Scheduled for Interview', 'Interviewed', 'Shortlisted', 'Accepted', 'Rejected', 'Withdrawn'];   // pipeline order; Shortlisted, Accepted and Rejected are decisions (HR Supervisor and above); Withdrawn = the applicant pulled out
 const POSITIONS  = ['Front of House', 'Kitchen Team', 'Events Coordinator', 'Marketing Associate']; // shown on the public page
 
 // URL path of this project, so links work in any sub-folder (e.g. /la-rose-noire)

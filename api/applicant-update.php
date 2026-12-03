@@ -46,6 +46,14 @@ $app = secret_require(
     (string)($_POST['secret_key'] ?? '')
 );
 
+// A withdrawn or rejected application is closed: its details can no longer be changed.
+if (in_array($app['status'], ['Withdrawn', 'Rejected'], true)) {
+    json_out([
+        'ok' => false,
+        'message' => 'This application is closed, so its details can no longer be changed. You are welcome to apply again on the careers page.'
+    ], 409);
+}
+
 // Allowed positions.
 $roles = array_column(jobs(), 'title');
 $roles[] = $app['position'];

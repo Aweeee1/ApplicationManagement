@@ -244,3 +244,12 @@ Run `connection/secret_keys_update.sql` once. From then on, each new application
 The system emails applicants when their interview is **booked**, **moved** or **cancelled** (from the Edit window, the bulk status change, and the Calendar's Reschedule and Cancel). It sends through Gmail / Google Workspace with PHPMailer 6.9.3 (bundled in `lib/PHPMailer`, LGPL licence). Each email is written to `dbo.apptrack_email_log` (sent, failed, or logged only in test mode). Staff notes and reasons are never included. A failed email never stops the change; the person sees a warning to contact the applicant themselves.
 
 **Set up:** open `connection/mail_config.php` and follow the steps at the top: create a Gmail **App Password** (needs 2-Step Verification), fill in `MAIL_USER`, `MAIL_PASS` and `MAIL_FROM`, then set `MAIL_ENABLED = true`. Keep `MAIL_TEST_MODE = true` while testing (emails are only logged), then set it to `false`. That file is in `.gitignore`, so the password never goes to GitHub.
+
+## Applicants can withdraw their application
+
+Run `connection/withdraw_update.sql` once in SSMS (adds `withdrawn_at`, the **Withdrawn** status, lets withdrawn applicants apply again, and the `application_withdrawn` bell notification). Until then nothing changes and the option stays hidden.
+
+- **Careers page:** in *Check my application*, after entering their secret key, the applicant sees **Withdraw my application**. They can pick a reason (optional) and must confirm. It works even after the key has expired for editing. A Rejected or already withdrawn application cannot be withdrawn.
+- **What happens:** the status becomes Withdrawn (`api/withdraw.php`), a booked interview is cancelled and the interviewer is told, the status history keeps the reason, HR and the application's owner get a bell notification, the audit log records it, and the applicant gets a confirmation email when email is on. Their details can no longer be changed.
+- **Staff side:** Withdrawn has its own grey colour, filter chip, badge and dashboard tile. Staff can also set Withdrawn themselves (for an applicant who phones or emails) from any open status, and move it back to Reviewed.
+- Rules live in `services/tracking.php` (`STATUS_FLOW`, `WITHDRAW_REASONS`, `withdraw_ready()`).

@@ -4,7 +4,7 @@
   const modal = document.getElementById('detailModal');
   if (!modal) return;
   const $ = id => document.getElementById(id);
-  const STATUS = { Pending: ['secondary', 'hourglass-split'], Reviewed: ['info', 'clipboard-check'], Shortlisted: ['primary', 'star'], 'Scheduled for Interview': ['warning', 'calendar-event'], Interviewed: ['primary', 'chat-dots'], Accepted: ['success', 'check-circle'], Rejected: ['danger', 'x-circle'] };
+  const STATUS = { Pending: ['secondary', 'hourglass-split'], Reviewed: ['info', 'clipboard-check'], Shortlisted: ['primary', 'star'], 'Scheduled for Interview': ['warning', 'calendar-event'], Interviewed: ['primary', 'chat-dots'], Accepted: ['success', 'check-circle'], Rejected: ['danger', 'x-circle'], Withdrawn: ['secondary', 'box-arrow-left'] };
   const STEPS = ['Pending', 'Reviewed', 'Scheduled for Interview', 'Interviewed'];   // the last step is the decision: Shortlisted, Accepted or Rejected
   const slug = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   let row = null;
@@ -130,13 +130,13 @@
   const steps = status => {
     const ol = $('dSteps');
     ol.replaceChildren();
-    const decided = ['Shortlisted', 'Accepted', 'Rejected'].includes(status);
+    const decided = ['Shortlisted', 'Accepted', 'Rejected', 'Withdrawn'].includes(status);
     const last = STEPS.length;
     const at = decided ? last : Math.max(0, STEPS.indexOf(status));
     [...STEPS, decided ? status : 'Decision'].forEach((label, i) => {
       const li = el('li', 'dp-step' + (i < at ? ' done' : i === at ? ' now' : '') + (i === last && decided ? ' ' + slug(status) : ''));
       li.append(el('span', 'dp-dot', i < at || (i === last && decided) ? '' : String(i + 1)), el('span', 'dp-step-label', label));
-      if (i < at || (i === last && decided)) li.firstChild.append(icon(i === last && status === 'Rejected' ? 'x-lg' : i === last && status === 'Shortlisted' ? 'star-fill' : 'check-lg'));
+      if (i < at || (i === last && decided)) li.firstChild.append(icon(i === last && status === 'Rejected' ? 'x-lg' : i === last && status === 'Withdrawn' ? 'box-arrow-left' : i === last && status === 'Shortlisted' ? 'star-fill' : 'check-lg'));
       if (i === at) li.setAttribute('aria-current', 'step');
       ol.append(li);
     });

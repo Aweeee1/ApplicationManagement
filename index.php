@@ -2,6 +2,7 @@
 // Public careers page: search and filter open roles, read details, and apply without login.
 require __DIR__ . '/auth/session.php';
 require __DIR__ . '/connection/jobs.php';
+require_once __DIR__ . '/services/tracking.php';   // WITHDRAW_REASONS for the withdraw option
 
 $jobs = jobs();
 $deptCounts = array_count_values(array_column($jobs, 'dept'));
@@ -917,6 +918,11 @@ include __DIR__ . '/components/header.php';
           Your key can no longer change your details (it expired on <strong class="js-expired-on"></strong>), but you can still check your progress here.
           If something needs correcting, please reply to any email from us.
         </p>
+        <p class="ap-readonly small text-body-secondary js-closed" hidden>
+          <i class="bi bi-lock" aria-hidden="true"></i>
+          <span class="js-closed-text">This application is closed, so its details can no longer be changed.</span>
+          You are welcome to apply again for any open role.
+        </p>
 
         <div class="row g-3 js-edit-fields">
 
@@ -1137,6 +1143,41 @@ include __DIR__ . '/components/header.php';
           </div>
 
         </div>
+
+
+        <!-- WITHDRAW (applicant pulls out; api/withdraw.php) -->
+        <section class="ap-withdraw js-withdraw" data-endpoint="<?= url('api/withdraw.php') ?>" aria-labelledby="apWithdrawTitle" hidden>
+          <h3 class="ap-edit-title" id="apWithdrawTitle">No longer interested?</h3>
+          <p class="small text-body-secondary mb-2">
+            You can withdraw your application. We will stop reviewing it and cancel any interview booked for you.
+            You can still apply again later.
+          </p>
+          <button type="button" class="btn btn-outline-danger btn-sm js-withdraw-open" aria-expanded="false" aria-controls="apWithdrawConfirm">
+            <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+            Withdraw my application
+          </button>
+
+          <div class="ap-withdraw-confirm js-withdraw-confirm" id="apWithdrawConfirm" hidden>
+            <label class="form-label" for="he-withdraw-reason">Why are you withdrawing? <span class="text-body-secondary">(optional)</span></label>
+            <select class="form-select" id="he-withdraw-reason">
+              <option value="">Prefer not to say</option>
+              <?php foreach (WITHDRAW_REASONS as $wr): ?><option value="<?= e($wr) ?>"><?= e($wr) ?></option><?php endforeach; ?>
+            </select>
+            <p class="small mt-2 mb-3">
+              <strong>Withdrawing closes your application for <span class="js-withdraw-role">this role</span>.</strong>
+              You cannot undo this here. To be considered again, send a new application.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-danger btn-sm js-withdraw-yes">
+                <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+                Yes, withdraw my application
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm js-withdraw-no">Keep my application</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="alert d-none mt-3 mb-0 js-withdraw-msg" aria-live="polite"></div>
 
       </div>
 

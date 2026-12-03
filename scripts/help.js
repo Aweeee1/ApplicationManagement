@@ -7,6 +7,9 @@
   const keyForm = document.getElementById('keyForm'), editForm = document.getElementById('editForm');
   const keyInput = keyForm.elements.secret_key, keyMsg = keyForm.querySelector('.form-msg'), editMsg = editForm.querySelector('.form-msg');
 
+  const wd = editForm.querySelector('.js-withdraw'), wdConfirm = wd.querySelector('.js-withdraw-confirm'), wdOpen = wd.querySelector('.js-withdraw-open');
+  const wdMsg = editForm.querySelector('.js-withdraw-msg'), wdReason = document.getElementById('he-withdraw-reason');
+  let checkedKey = '';   // the key that was checked, kept for withdrawing (the edit form clears its copy when read-only)
   const say = (box, text, type) => {
     box.textContent = text;
     if (type === 'success') box.insertAdjacentHTML('afterbegin', '<i class="bi bi-check-circle-fill check-pop me-2" aria-hidden="true"></i>');
@@ -77,10 +80,19 @@
     });
   };
 
+  // Closed application (Rejected or Withdrawn): show the closed note instead of the "key expired" one.
+  const showClosed = text => {
+    const closed = editForm.querySelector('.js-closed');
+    closed.hidden = !text;
+    if (text) { closed.querySelector('.js-closed-text').textContent = text; editForm.querySelector('.js-readonly').hidden = true; }
+  };
+
   // Fresh start every time the pop-up opens
   modal.addEventListener('show.bs.modal', () => {
     keyForm.reset(); editForm.reset(); refreshCv(); clear(keyMsg); clear(editMsg);
     editForm.elements.secret_key.value = ''; editForm.hidden = true; keyForm.hidden = false;
+    checkedKey = ''; wd.hidden = true; wdConfirm.hidden = true; wdOpen.hidden = false; wdOpen.setAttribute('aria-expanded', 'false'); wdReason.value = '';
+    wdMsg.className = 'alert d-none mt-3 mb-0 js-withdraw-msg'; wdMsg.textContent = '';
   });
   modal.addEventListener('shown.bs.modal', () => { if (!keyForm.hidden) keyInput.focus(); });
   keyInput.addEventListener('input', () => { keyInput.value = keyInput.value.toUpperCase(); });
@@ -101,6 +113,10 @@
       editForm.querySelector('.js-readonly').hidden = canEdit;
       editForm.querySelector('.js-save').hidden = !canEdit;
       editForm.querySelector('.js-expired-on').textContent = canEdit ? '' : data.expires;
+      showClosed(data.closed ? (data.withdrawn ? 'You withdrew this application, so its details can no longer be changed.' : 'This application is closed, so its details can no longer be changed.') : '');
+      checkedKey = keyInput.value.trim();
+      wd.hidden = !data.can_withdraw;
+      editForm.querySelector('.js-withdraw-role').textContent = a.position || 'this role';
       if (!canEdit) { f.secret_key.value = ''; keyForm.hidden = true; editForm.hidden = false; document.getElementById('helpEditTitle').focus(); return; }
       f.secret_key.value = keyInput.value.trim();
       f.last_name.value = a.last_name || ''; f.first_name.value = a.first_name || ''; f.middle_initial.value = a.middle_initial || '';
@@ -133,5 +149,39 @@
       console.error('Request help (save step):', e);
       say(editMsg, 'Something went wrong on this page. Please refresh and try again.', 'danger');
     } finally { busy(editForm, false); }
+  });
+
+  // Withdraw: first click opens the confirmation, "Yes, withdraw" sends it.
+  const wdToggle = open => {
+    wdConfirm.hidden = !open; wdOpen.hidden = open; wdOpen.setAttribute('aria-expanded', String(open));
+    (open ? wdReason : wdOpen).focus();
+  };
+  wdOpen.addEventListener('click', () => wdToggle(true));
+  wd.querySelector('.js-withdraw-no').addEventListener('click', () => wdToggle(false));
+  const wdYes = wd.querySelector('.js-withdraw-yes');
+  wdYes.addEventListener('click', async () => {
+    if (!checkedKey) return;
+    const label = wdYes.innerHTML;
+    wdYes.disabled = true; wdYes.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Withdrawing…';
+    const body = new FormData();
+    body.append('csrf', editForm.elements.csrf.value); body.append('secret_key', checkedKey); body.append('reason', wdReason.value);
+    let data;
+    try {
+      const res = await fetch(wd.dataset.endpoint, { method: 'POST', body, credentials: 'same-origin' });
+      try { data = await res.json(); } catch (e) { data = { ok: false, message: 'The server had a problem (error ' + res.status + '). Please try again in a moment.' }; }
+    } catch (e) {
+      console.error('Withdraw: network error', e);
+      data = { ok: false, message: 'Could not reach the server. Check your connection and try again.' };
+    }
+    wdYes.disabled = false; wdYes.innerHTML = label;
+    say(wdMsg, data.message || (data.ok ? 'Your application has been withdrawn.' : 'Something went wrong.'), data.ok ? 'success' : 'danger');
+    if (!data.ok) return;
+    // Now closed: show the new steps, and nothing that can be changed any more.
+    if (data.progress) renderTrack(data.progress);
+    wd.hidden = true;
+    ['.js-edit-head', '.js-edit-fields', '.js-save'].forEach(sel => { editForm.querySelector(sel).hidden = true; });
+    editForm.elements.secret_key.value = '';
+    showClosed('You withdrew this application, so its details can no longer be changed.');
+    wdMsg.scrollIntoView({ block: 'nearest' });
   });
 })();

@@ -55,15 +55,16 @@ $median = function (array $v): ?float {
 $daysText = fn(?float $d): string => $d === null ? '—' : ($d < 1 ? 'Under 1' : (string)round($d));
 
 // ---- Headline numbers ----
-$accepted = 0; $rejected = 0; $fromWeb = 0; $hire = []; $review = [];
+$accepted = 0; $rejected = 0; $withdrawn = 0; $fromWeb = 0; $hire = []; $review = [];
 foreach ($apps as $a) {
     if ($a['status'] === 'Accepted') $accepted++;
     if ($a['status'] === 'Rejected') $rejected++;
+    if ($a['status'] === 'Withdrawn') $withdrawn++;
     if ($a['source'] === 'public') $fromWeb++;
     if ($a['accepted']) $hire[] = ($a['accepted'] - $a['created']) / 86400;
     if ($a['firstMove']) $review[] = ($a['firstMove'] - $a['created']) / 86400;
 }
-$open = $totalApps - $accepted - $rejected;
+$open = $totalApps - $accepted - $rejected - $withdrawn;
 $hireMedian = $median($hire);
 $reviewMedian = $median($review);
 $pct = fn(int $part, int $whole): int => $whole ? (int)round($part / $whole * 100) : 0;
@@ -153,7 +154,7 @@ include __DIR__ . '/../components/header.php';
   <div class="an-stat">
     <span class="an-stat-num"><?= $accepted ?></span>
     <span class="an-stat-label">Accepted</span>
-    <span class="an-stat-sub"><?= $totalApps ? $pct($accepted, $totalApps) . '% of applications. ' : '' ?><?= $open ?> still open, <?= $rejected ?> rejected</span>
+    <span class="an-stat-sub"><?= $totalApps ? $pct($accepted, $totalApps) . '% of applications. ' : '' ?><?= $open ?> still open, <?= $rejected ?> rejected<?= $withdrawn ? ', ' . $withdrawn . ' withdrawn' : '' ?></span>
   </div>
   <div class="an-stat">
     <span class="an-stat-num"><?= $daysText($hireMedian) ?></span>
