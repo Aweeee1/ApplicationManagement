@@ -11,7 +11,7 @@
   });
 
   const show = (box, text, type) => {
-    if (!box) return;
+    if (!box) { if (window.appToast) window.appToast(text, type); return; }
 
     box.textContent = text;
 
@@ -115,8 +115,12 @@
 
     if (btn) {
       btn.disabled = true;
+      // Says what is happening: data-busy on the button, or a word that fits the action.
+      const act = form.elements.action ? form.elements.action.value : '';
+      const busyText = btn.dataset.busy || (act === 'delete' ? 'Moving…' : act === 'create' || act === 'update' ? 'Saving…' : form.dataset.reload === '0' ? 'Sending…' : 'Please wait…');
+      btn.setAttribute('aria-busy', 'true');
       btn.innerHTML =
-        '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Please wait…';
+        '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' + busyText;
     }
 
     try {
@@ -131,7 +135,9 @@
         return;
       }
 
-      const data = await res.json();
+      let data;
+      try { data = await res.json(); }
+      catch (e) { data = { ok: false, message: 'The server had a problem (error ' + res.status + '). Please try again in a moment.' }; }
 
       if (data.ok) {
 
@@ -185,6 +191,7 @@
 
       if (btn && !leaving) {
         btn.disabled = false;
+        btn.removeAttribute('aria-busy');
         btn.innerHTML = label;
       }
 

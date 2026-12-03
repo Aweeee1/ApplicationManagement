@@ -98,6 +98,7 @@
       const w = WHERE[ivMode.value] || WHERE.in_person;
       whereLabel.textContent = w[0];
       ivWhere.placeholder = w[1];
+      if (window.roomSync) window.roomSync(ivWhere);   // in person: room dropdown (scripts/app.js)
     }
   };
   if (statusSel) statusSel.addEventListener('change', syncInterview);

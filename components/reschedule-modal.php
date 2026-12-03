@@ -43,6 +43,7 @@ $rsPeople = tbl_ready('apptrack_interviews')
               </div>
               <div class="col-12">
                 <label class="form-label" for="rs-where" id="rsWhereLabel">Location</label>
+                <?= interview_room_select('rs-where') ?>
                 <input class="form-control" id="rs-where" placeholder="HR office, ground floor" name="interview_where" maxlength="300" autocomplete="off">
               </div>
               <div class="col-12">

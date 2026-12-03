@@ -7,6 +7,17 @@
 
 const INTERVIEW_MODES = ['in_person' => 'In person', 'phone' => 'Phone call', 'video' => 'Video call'];
 const INTERVIEW_DURATIONS = [15, 30, 45, 60, 90, 120];
+// Places for in-person interviews, shown as a dropdown (edit this list to add or remove rooms).
+// "Another location" is always offered too, so an unusual place can still be typed.
+const INTERVIEW_ROOMS = ['Passion Building', 'Meeting Room A', 'Meeting Room B'];
+
+// The dropdown that goes with an interview location box (scripts/app.js shows it only for in-person interviews).
+function interview_room_select(string $forId): string {
+    $o = '<select class="form-select js-room" id="' . e($forId) . '_room" data-for="' . e($forId) . '" hidden>'
+       . '<option value="">Choose a room…</option>';
+    foreach (INTERVIEW_ROOMS as $r) $o .= '<option value="' . e($r) . '">' . e($r) . '</option>';
+    return $o . '<option value="__other__">Another location</option></select>';
+}
 const STATUS_SCHEDULED = 'Scheduled for Interview';
 
 // ---- status pipeline ----
@@ -178,4 +189,71 @@ function interview_notify(int $appId, string $applicant, string $position, ?arra
     if ($current && $oldId && $newStatus !== STATUS_SCHEDULED && $newStatus !== 'Interviewed') {
         notify_user($oldId, $appId, 'interview_cancelled', 'Interview cancelled', "$who on $oldWhen was called off. The application is now $newStatus.");
     }
+}
+
+// ---- applicant-facing progress ----
+// What the applicant sees when they check their application with their secret key. Internal statuses are
+// turned into four plain steps, and internal details (notes, who changed what) are never included.
+// Each step: ['key', 'title', 'state' => done|current|upcoming|skipped, 'date' => 'March 4, 2026' or '', 'text'].
+function applicant_progress(array $app): array {
+    $status = (string)($app['status'] ?? 'Pending');
+    $fmt = fn($d) => $d ? date('F j, Y', strtotime((string)$d)) : '';
+
+    // First time the application reached each status (and first time it left Pending).
+    $first = []; $reviewedAt = null; $everScheduled = false;
+    if (tbl_ready('apptrack_status_history')) {
+        try {
+            $st = db()->prepare('SELECT to_status, MIN(changed_at) AS at FROM dbo.apptrack_status_history WHERE application_id = ? GROUP BY to_status');
+            $st->execute([(int)$app['id']]);
+            foreach ($st->fetchAll() as $r) {
+                $first[$r['to_status']] = $r['at'];
+                if ($r['to_status'] !== 'Pending' && ($reviewedAt === null || $r['at'] < $reviewedAt)) $reviewedAt = $r['at'];
+            }
+            $everScheduled = isset($first[STATUS_SCHEDULED]) || isset($first['Interviewed']);
+        } catch (Throwable $e) { error_log('applicant_progress: ' . $e->getMessage()); }
+    }
+
+    $rank = ['Pending' => 0, 'Reviewed' => 1, STATUS_SCHEDULED => 2, 'Interviewed' => 3, 'Shortlisted' => 4, 'Accepted' => 5, 'Rejected' => 5];
+    $r = $rank[$status] ?? 0;
+    $steps = [];
+
+    $steps[] = ['key' => 'received', 'title' => 'Application received', 'state' => 'done',
+        'date' => $fmt($app['created_at'] ?? null), 'text' => 'We have your details and CV.'];
+
+    $steps[] = $r >= 1
+        ? ['key' => 'reviewed', 'title' => 'Reviewed by our team', 'state' => 'done', 'date' => $fmt($reviewedAt), 'text' => 'A recruiter has looked at your application.']
+        : ['key' => 'reviewed', 'title' => 'Review', 'state' => 'current', 'date' => '', 'text' => 'Your application is waiting to be reviewed. This usually takes a few working days.'];
+
+    if ($status === STATUS_SCHEDULED) {
+        $iv = interview_current((int)$app['id']);
+        $text = 'We will email you the details.';
+        if ($iv) {
+            $text = 'Your interview is on ' . date('l, F j, Y \a\t g:i A', strtotime((string)$iv['scheduled_at']))
+                . ' (' . strtolower(INTERVIEW_MODES[$iv['mode']] ?? 'In person') . ', about ' . (int)$iv['duration_minutes'] . ' minutes)';
+            $text .= $iv['location_or_link'] ? '. Where: ' . $iv['location_or_link'] . '.' : '.';
+        }
+        $steps[] = ['key' => 'interview', 'title' => 'Interview', 'state' => 'current', 'date' => $fmt($first[STATUS_SCHEDULED] ?? null), 'text' => $text];
+    } elseif ($r >= 3 && $status !== 'Rejected' || ($status === 'Rejected' && $everScheduled && isset($first['Interviewed']))) {
+        $steps[] = ['key' => 'interview', 'title' => 'Interview', 'state' => 'done', 'date' => $fmt($first['Interviewed'] ?? null), 'text' => 'Thank you for meeting with us.'];
+    } elseif ($r >= 4 || $status === 'Rejected') {
+        $steps[] = ['key' => 'interview', 'title' => 'Interview', 'state' => 'skipped', 'date' => '', 'text' => ''];
+    } else {
+        $steps[] = ['key' => 'interview', 'title' => 'Interview', 'state' => 'upcoming', 'date' => '', 'text' => 'If your application fits the role, we will invite you to an interview.'];
+    }
+
+    if ($status === 'Accepted') {
+        $steps[] = ['key' => 'decision', 'title' => 'Job offer', 'state' => 'done', 'date' => $fmt($first['Accepted'] ?? null), 'text' => 'Good news: we would like to offer you the role. We will contact you by email about the next steps.'];
+    } elseif ($status === 'Rejected') {
+        $steps[] = ['key' => 'decision', 'title' => 'Decision', 'state' => 'done', 'date' => $fmt($first['Rejected'] ?? null), 'text' => 'We have decided not to move forward with your application this time. Thank you for your interest in La Rose Noire. You are welcome to apply for other roles.'];
+    } elseif ($status === 'Shortlisted') {
+        $steps[] = ['key' => 'decision', 'title' => 'Final decision', 'state' => 'current', 'date' => $fmt($first['Shortlisted'] ?? null), 'text' => 'You are on our shortlist. We will let you know our decision soon.'];
+    } else {
+        $steps[] = ['key' => 'decision', 'title' => 'Decision', 'state' => 'upcoming', 'date' => '', 'text' => 'We will let you know our decision by email.'];
+    }
+
+    $summary = [
+        'Pending' => 'Received, waiting for review', 'Reviewed' => 'Being reviewed', STATUS_SCHEDULED => 'Interview booked',
+        'Interviewed' => 'Interview done, waiting for a decision', 'Shortlisted' => 'Shortlisted', 'Accepted' => 'Offer made', 'Rejected' => 'Closed',
+    ][$status] ?? 'In progress';
+    return ['summary' => $summary, 'final' => in_array($status, ['Accepted', 'Rejected'], true), 'steps' => $steps];
 }

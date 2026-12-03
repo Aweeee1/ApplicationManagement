@@ -81,6 +81,7 @@
 
   // Calendar for the closing date: the button (or the field itself) opens it; the X clears it.
   const openCalendar = input => {
+    if (input._flatpickr) { input._flatpickr.open(); return; }   // the pop-up calendar from scripts/app.js
     try {
       if (input.showPicker) input.showPicker();
       else input.focus();
@@ -96,7 +97,8 @@
     if (pick) {
       openCalendar(document.getElementById(pick.dataset.pickDate));
     } else if (clear) {
-      document.getElementById(clear.dataset.clearDate).value = '';
+      const box = document.getElementById(clear.dataset.clearDate);
+      if (box._flatpickr) box._flatpickr.clear(); else box.value = '';
     } else if (ev.target.matches('input[type="date"]')) {
       openCalendar(ev.target);
     }

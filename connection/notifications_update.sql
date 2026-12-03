@@ -62,7 +62,7 @@ WHERE cc.parent_object_id = OBJECT_ID('dbo.apptrack_notifications') AND c.name =
 EXEC sys.sp_executesql @sql;
 GO
 ALTER TABLE dbo.apptrack_notifications WITH NOCHECK ADD CONSTRAINT CK_apptrack_notif_type
-    CHECK (type IN ('new_application', 'applicant_updated', 'interview_assigned', 'interview_changed', 'interview_reassigned', 'interview_cancelled'));
+    CHECK (type IN ('new_application', 'applicant_updated', 'interview_assigned', 'interview_changed', 'interview_reassigned', 'interview_cancelled', 'application_assigned'));
 PRINT 'Notification kinds updated.';
 GO
 

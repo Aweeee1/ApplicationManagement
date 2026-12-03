@@ -153,3 +153,221 @@
     }, 1000);
   }
 })();
+
+// ---------- Messages in the corner (toasts) ----------
+// window.appToast('Saved.', 'success' | 'info' | 'warning' | 'danger'). Success and info close by themselves
+// after a few seconds (the timer pauses while the pointer or keyboard is on the message); warnings and errors stay.
+(() => {
+  const stack = document.getElementById('toastStack');
+  const ICON = { success: 'check-circle-fill', danger: 'exclamation-octagon-fill', warning: 'exclamation-triangle-fill', info: 'info-circle-fill' };
+  const close = t => { t.classList.add('is-leaving'); setTimeout(() => t.remove(), 200); };
+  const wire = t => {
+    t.querySelector('.btn-close')?.addEventListener('click', () => close(t));
+    if (t.dataset.auto !== '1') return;
+    let left = 6000, started = Date.now(), timer = setTimeout(() => close(t), left);
+    const pause = () => { clearTimeout(timer); left -= Date.now() - started; };
+    const resume = () => { started = Date.now(); timer = setTimeout(() => close(t), Math.max(1500, left)); };
+    t.addEventListener('mouseenter', pause); t.addEventListener('mouseleave', resume);
+    t.addEventListener('focusin', pause); t.addEventListener('focusout', resume);
+  };
+  if (stack) stack.querySelectorAll('.app-toast').forEach(wire);
+  window.appToast = (text, type = 'info') => {
+    if (!stack) { alert(text); return; }
+    const t = document.createElement('div');
+    t.className = 'app-toast flash-in is-' + type;
+    t.setAttribute('role', type === 'danger' || type === 'warning' ? 'alert' : 'status');
+    t.dataset.auto = type === 'danger' || type === 'warning' ? '0' : '1';
+    t.innerHTML = '<i class="bi bi-' + (ICON[type] || ICON.info) + '" aria-hidden="true"></i><span class="app-toast-text"></span><button type="button" class="btn-close" aria-label="Close message"></button>';
+    t.querySelector('.app-toast-text').textContent = text;
+    stack.append(t);
+    wire(t);
+  };
+})();
+
+// ---------- Page loading bar ----------
+// A thin bar at the top while the next page loads after a filter, search, sort or page link, so a slow
+// database never looks like a dead click.
+(() => {
+  const bar = document.createElement('div');
+  bar.className = 'page-loading'; bar.setAttribute('aria-hidden', 'true');
+  document.body.append(bar);
+  const start = () => document.documentElement.classList.add('is-navigating');
+  addEventListener('pageshow', () => document.documentElement.classList.remove('is-navigating'));   // also when coming back with the Back button
+  document.addEventListener('submit', ev => {
+    const f = ev.target;
+    if (f.method && f.method.toLowerCase() === 'get' && !f.target) setTimeout(() => { if (!ev.defaultPrevented) start(); });
+  });
+  document.addEventListener('click', ev => {
+    const a = ev.target.closest('a[href]');
+    if (!a || ev.defaultPrevented || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    if (a.target || a.hasAttribute('download') || a.dataset.bsToggle) return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || /\/api\//.test(url.pathname) || (url.pathname === location.pathname && url.search === location.search && url.hash)) return;
+    start();
+  });
+})();
+
+// ---------- Search as you type (Jobs, Users, Audit logs) ----------
+// On these pages the list reloads by itself a moment after typing stops, and the search box keeps its focus.
+// (Applications has its own faster version in applications-list.js.)
+(() => {
+  const KEY = 'apptrack.liveSearch';
+  document.querySelectorAll('form:not(#filterForm) input[type="search"][name="q"]').forEach(input => {
+    const form = input.form;
+    if (!form || (form.method || 'get').toLowerCase() !== 'get') return;
+    let timer = 0, start = input.value;
+    const go = () => {
+      if (input.value.trim() === start.trim()) return;
+      try { sessionStorage.setItem(KEY, JSON.stringify({ path: location.pathname, pos: input.selectionStart })); } catch (e) {}
+      const page = form.elements.page; if (page) page.value = '';
+      form.requestSubmit ? form.requestSubmit() : form.submit();
+    };
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(go, 600); });
+    input.addEventListener('search', () => { clearTimeout(timer); go(); });
+    form.addEventListener('change', ev => { if (ev.target.tagName === 'SELECT') { clearTimeout(timer); form.requestSubmit ? form.requestSubmit() : form.submit(); } });
+    // The Filter / Search button is no longer needed (Reset stays).
+    form.querySelectorAll('.tb-actions button').forEach(b => { if (b.type === 'submit') b.hidden = true; });
+    // Coming back after the reload: put the cursor back where it was.
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+      if (saved && saved.path === location.pathname) {
+        sessionStorage.removeItem(KEY);
+        input.focus();
+        const p = Math.min(saved.pos ?? input.value.length, input.value.length);
+        input.setSelectionRange(p, p);
+      }
+    } catch (e) {}
+  });
+})();
+
+// ---------- Mobile numbers: 11 digits starting with 09 ----------
+// Every field marked data-ph-mobile (apply form, Check my application, staff Edit window, sign-up).
+// Only digits can be typed, at most 11. A pasted +63 917 123 4567 becomes 09171234567.
+// The browser's message for a wrong number says what is wrong in plain words.
+(() => {
+  const clean = raw => {
+    let d = String(raw).replace(/\D/g, '');
+    if (d.length === 12 && d.startsWith('639')) d = '0' + d.slice(2);
+    else if (d.length === 10 && d.startsWith('9')) d = '0' + d;
+    return d.slice(0, 11);
+  };
+  const check = el => {
+    const v = el.value;
+    let msg = '';
+    if (v !== '') {
+      if (!v.startsWith('09')) msg = 'Mobile numbers start with 09, for example 09171234567.';
+      else if (v.length < 11) msg = 'Enter all 11 digits (' + v.length + ' so far).';
+    }
+    el.setCustomValidity(msg);
+  };
+  document.addEventListener('keypress', e => {
+    if (!e.target.matches || !e.target.matches('[data-ph-mobile]')) return;
+    if (e.key.length === 1 && !/\d/.test(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault();
+  });
+  document.addEventListener('paste', e => {
+    const el = e.target;
+    if (!el.matches || !el.matches('[data-ph-mobile]')) return;
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    const start = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? el.value.length;
+    const pasted = clean(text);
+    el.value = clean(pasted.length >= 10 ? pasted : el.value.slice(0, start) + pasted + el.value.slice(end));   // a whole number replaces what was there
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!el.matches || !el.matches('[data-ph-mobile]')) return;
+    const v = el.value.replace(/\D/g, '').slice(0, 11);
+    if (v !== el.value) el.value = v;
+    check(el);
+  });
+  // Values filled in by a script (editing a saved application) are checked too.
+  document.querySelectorAll('[data-ph-mobile]').forEach(check);
+  document.addEventListener('shown.bs.modal', ev => ev.target.querySelectorAll('[data-ph-mobile]').forEach(el => { if (el.value) el.value = clean(el.value); check(el); }));
+  window.phMobileClean = clean;
+})();
+
+// ---------- Date fields: a pop-up calendar instead of the browser's mm/dd/yyyy box ----------
+// Every <input type="date"> gets a calendar (flatpickr, loaded from the CDN only on pages that have a date field).
+// The real field still sends 2026-12-03 to the server; people see and pick "Dec 3, 2026". min and max are kept.
+(() => {
+  const fields = [...document.querySelectorAll('input[type="date"]:not([data-native-date])')];
+  if (!fields.length) return;
+  const FP = 'https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/';
+  const load = () => new Promise((resolve, reject) => {
+    if (window.flatpickr) return resolve();
+    if (!document.querySelector('link[href*="flatpickr"]')) {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = FP + 'flatpickr.min.css'; document.head.append(css);
+    }
+    const js = document.createElement('script'); js.src = FP + 'flatpickr.min.js'; js.onload = resolve; js.onerror = reject; document.head.append(js);
+  });
+  const day = v => (v || '').slice(0, 10);
+  load().then(() => {
+    fields.forEach(input => {
+      if (input._flatpickr) return;
+      const label = input.getAttribute('aria-label') || (input.id && document.querySelector('label[for="' + input.id + '"]')?.textContent.trim()) || 'Date';
+      const fp = window.flatpickr(input, {
+        dateFormat: 'Y-m-d', altInput: true, altFormat: 'M j, Y', disableMobile: true,
+        minDate: input.min || null, maxDate: input.max || null, defaultDate: day(input.value) || null,
+        onReady: (_, __, inst) => {
+          inst.calendarContainer.classList.add('date-pop');
+          inst.altInput.placeholder = input.placeholder || 'Pick a date';
+          inst.altInput.setAttribute('aria-label', label + ' (opens a calendar)');
+          if (input.id) { inst.altInput.id = input.id + '_view'; const l = document.querySelector('label[for="' + input.id + '"]'); if (l) l.htmlFor = inst.altInput.id; }
+        },
+        onChange: () => input.dispatchEvent(new Event('change', { bubbles: true })),
+      });
+      // A form filled in by a script (Edit window) or reset puts its value in the real field: show it in the calendar box too.
+      const sync = () => fp.setDate(day(input.value) || null, false);
+      input.form?.addEventListener('reset', () => setTimeout(sync));
+      input.closest('.modal')?.addEventListener('shown.bs.modal', sync);
+    });
+  }).catch(() => { /* no internet for the CDN: the browser's own date box keeps working */ });
+})();
+
+// ---------- Interview room dropdown ----------
+// For an in-person interview the location is picked from a list (INTERVIEW_ROOMS in services/tracking.php).
+// "Another location" shows the text box to type a place. Phone and video interviews keep the text box
+// (number or link). The text box is what is saved, so the server side did not change.
+(() => {
+  const OTHER = '__other__';
+  const parts = input => {
+    const sel = document.querySelector('select.js-room[data-for="' + input.id + '"]');
+    const mode = input.form && input.form.elements.interview_mode;
+    const label = document.querySelector('label[for="' + input.id + '"], label[for="' + input.id + '_room"]');
+    return { sel, mode, label };
+  };
+  const isRoom = (sel, v) => [...sel.options].some(o => o.value === v && v !== '' && v !== OTHER);
+  window.roomSync = input => {
+    if (!input) return;
+    const { sel, mode, label } = parts(input);
+    if (!sel || !mode) return;
+    const inPerson = mode.value === 'in_person';
+    sel.hidden = !inPerson;
+    if (inPerson) {
+      const v = input.value.trim();
+      if (isRoom(sel, v)) sel.value = v;
+      else if (v !== '') sel.value = OTHER;
+      else if (sel.value !== OTHER) sel.value = '';
+      input.hidden = sel.value !== OTHER;
+      input.placeholder = 'Type the place, for example the HR office';
+      input.setAttribute('aria-label', 'Interview place');
+      if (label) label.htmlFor = sel.id;
+    } else {
+      if (isRoom(sel, input.value.trim())) input.value = '';   // a room name makes no sense as a phone number or link
+      input.hidden = false;
+      input.removeAttribute('aria-label');
+      if (label) label.htmlFor = input.id;
+    }
+    input.classList.toggle('mt-2', inPerson && !input.hidden);
+  };
+  document.addEventListener('change', ev => {
+    const sel = ev.target.closest && ev.target.closest('select.js-room');
+    if (!sel) return;
+    const input = document.getElementById(sel.dataset.for);
+    if (!input) return;
+    if (sel.value === OTHER) { if (isRoom(sel, input.value)) input.value = ''; input.hidden = false; input.classList.add('mt-2'); input.focus(); }
+    else { input.value = sel.value; input.hidden = true; input.classList.remove('mt-2'); }
+  });
+  document.querySelectorAll('select.js-room').forEach(sel => window.roomSync(document.getElementById(sel.dataset.for)));
+})();

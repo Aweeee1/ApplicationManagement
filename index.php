@@ -8,6 +8,17 @@ $deptCounts = array_count_values(array_column($jobs, 'dept'));
 $depts = array_keys($deptCounts);
 $n = count($jobs);
 
+// "You might also like": up to 3 other open roles, same department first.
+$similar = [];
+foreach ($jobs as $j0) {
+    $same = array_filter($jobs, fn($o) => $o['id'] !== $j0['id'] && $o['dept'] === $j0['dept']);
+    $other = array_filter($jobs, fn($o) => $o['id'] !== $j0['id'] && $o['dept'] !== $j0['dept']);
+    $similar[$j0['id']] = array_slice(array_merge(array_values($same), array_values($other)), 0, 3);
+}
+// Full address of this page, for the share links (each role adds #job-<id>).
+$pageUrl = ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://'
+    . preg_replace('/[^A-Za-z0-9.\-:\[\]]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost')) . url('index.php');
+
 $title = 'Careers';
 $fullWidth = true;
 $bodyClass = 'careers-page';
@@ -42,8 +53,8 @@ include __DIR__ . '/components/header.php';
             class="btn btn-quiet btn-lg"
             data-bs-toggle="modal"
             data-bs-target="#helpModal">
-            <i class="bi bi-pencil-square" aria-hidden="true"></i>
-            Update my application
+            <i class="bi bi-signpost-split" aria-hidden="true"></i>
+            Check my application
           </button>
         </div>
       </div>
@@ -62,11 +73,11 @@ include __DIR__ . '/components/header.php';
           </li>
           <li>
             <strong>Save your secret key</strong>
-            <span>It is shown once. Use it within <?= SECRET_KEY_DAYS ?> days to change your application.</span>
+            <span>It is shown once. Use it to check your progress, and to change your details within <?= SECRET_KEY_DAYS ?> days.</span>
           </li>
           <li>
-            <strong>Hear from us</strong>
-            <span>We reply by email about the next steps.</span>
+            <strong>Follow your progress</strong>
+            <span>Check your application with your key, and watch for our email about the next steps.</span>
           </li>
         </ol>
       </div>
@@ -196,12 +207,41 @@ include __DIR__ . '/components/header.php';
                 </ul>
               <?php endif; ?>
 
-              <p class="cr-d-share">
-                <button type="button" class="btn btn-link js-copy-role-link" data-slug="<?= e($j['id']) ?>">
-                  <i class="bi bi-link-45deg" aria-hidden="true"></i>
-                  <span>Copy a link to this role</span>
+              <?php $roleUrl = $pageUrl . '#job-' . rawurlencode((string)$j['id']); $shareText = $j['title'] . ' at La Rose Noire'; ?>
+              <div class="cr-share" aria-label="Share this role">
+                <span class="cr-share-label">Share this role</span>
+                <button type="button" class="btn btn-quiet btn-sm js-native-share" data-url="<?= e($roleUrl) ?>" data-title="<?= e($shareText) ?>" hidden>
+                  <i class="bi bi-share" aria-hidden="true"></i> Share
                 </button>
-              </p>
+                <button type="button" class="btn btn-quiet btn-sm js-copy-role-link" data-slug="<?= e($j['id']) ?>">
+                  <i class="bi bi-link-45deg" aria-hidden="true"></i> <span>Copy link</span>
+                </button>
+                <a class="btn btn-quiet btn-sm" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=<?= e(rawurlencode($roleUrl)) ?>">
+                  <i class="bi bi-facebook" aria-hidden="true"></i> Facebook<span class="visually-hidden"> (opens in a new tab)</span>
+                </a>
+                <a class="btn btn-quiet btn-sm" target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url=<?= e(rawurlencode($roleUrl)) ?>">
+                  <i class="bi bi-linkedin" aria-hidden="true"></i> LinkedIn<span class="visually-hidden"> (opens in a new tab)</span>
+                </a>
+                <a class="btn btn-quiet btn-sm" href="mailto:?subject=<?= e(rawurlencode($shareText)) ?>&amp;body=<?= e(rawurlencode("I saw this role and thought of you:\n" . $roleUrl)) ?>">
+                  <i class="bi bi-envelope" aria-hidden="true"></i> Email
+                </a>
+              </div>
+
+              <?php if (!empty($similar[$j['id']])): ?>
+                <section class="cr-similar" aria-labelledby="sim-<?= e($j['id']) ?>">
+                  <h3 id="sim-<?= e($j['id']) ?>">Other roles you might like</h3>
+                  <ul>
+                    <?php foreach ($similar[$j['id']] as $o): ?>
+                      <li>
+                        <a href="#job-<?= e($o['id']) ?>" class="js-goto-role" data-job="<?= e($o['id']) ?>">
+                          <strong><?= e($o['title']) ?></strong>
+                          <span><?= e($o['dept']) ?>, <?= e(mb_strtolower($o['type'])) ?></span>
+                        </a>
+                      </li>
+                    <?php endforeach; ?>
+                  </ul>
+                </section>
+              <?php endif; ?>
             </div>
 
             <!-- stays on screen while the description scrolls -->
@@ -300,12 +340,15 @@ include __DIR__ . '/components/header.php';
       <!-- APPLICATION FORM FIELDS -->
       <div class="modal-body">
 
-        <p class="text-body-secondary">
-          Fields marked <span class="req">*</span> are required.
-          We will reply to your email.
+        <p class="text-body-secondary small mb-1">
+          Three short parts. Fields marked <span class="req">*</span> are required.
         </p>
 
         <div class="row g-3">
+          <div class="col-12 ap-sec" data-sec="1">
+            <span class="ap-sec-num" aria-hidden="true">1</span>
+            <div><h3 class="ap-sec-title">About you</h3><p class="ap-sec-hint">How we can reach you about this application.</p></div>
+          </div>
 
           <div class="col-md-5">
 
@@ -317,7 +360,7 @@ include __DIR__ . '/components/header.php';
 
             <input
               class="form-control"
-              id="pub-last_name"
+              id="pub-last_name" placeholder="Dela Cruz"
               name="last_name"
               required
               maxlength="40"
@@ -336,7 +379,7 @@ include __DIR__ . '/components/header.php';
 
             <input
               class="form-control"
-              id="pub-first_name"
+              id="pub-first_name" placeholder="Juan"
               name="first_name"
               required
               maxlength="40"
@@ -355,7 +398,7 @@ include __DIR__ . '/components/header.php';
 
             <input
               class="form-control text-center"
-              id="pub-middle_initial"
+              id="pub-middle_initial" placeholder="P"
               name="middle_initial"
               maxlength="1"
               autocomplete="off">
@@ -374,7 +417,7 @@ include __DIR__ . '/components/header.php';
             <input
               class="form-control"
               type="email"
-              id="pub-email"
+              id="pub-email" placeholder="juan.delacruz@gmail.com"
               name="email"
               required
               autocomplete="email">
@@ -396,19 +439,26 @@ include __DIR__ . '/components/header.php';
               id="pub-phone"
               name="phone"
               inputmode="numeric"
-              pattern="[0-9]{7,15}"
-              title="Numbers only (0-9), 7 to 15 digits"
-              maxlength="15"
+              pattern="09[0-9]{9}"
+              title="11 digits starting with 09"
+              minlength="11"
+              maxlength="11"
+              placeholder="09171234567"
+              data-ph-mobile
               autocomplete="tel-national"
               aria-describedby="pub-phoneHelp">
 
             <div id="pub-phoneHelp" class="form-text">
-              Numbers only (0-9). No spaces, dashes or + sign.
+              Mobile number: 11 digits starting with 09.
             </div>
 
           </div>
 
 
+          <div class="col-12 ap-sec" data-sec="2">
+            <span class="ap-sec-num" aria-hidden="true">2</span>
+            <div><h3 class="ap-sec-title">Your CV or resume</h3><p class="ap-sec-hint">Your most recent one, so we can see your experience.</p></div>
+          </div>
           <!-- CV UPLOAD -->
           <div class="col-12">
 
@@ -455,6 +505,10 @@ include __DIR__ . '/components/header.php';
           </div>
 
 
+          <div class="col-12 ap-sec" data-sec="3">
+            <span class="ap-sec-num" aria-hidden="true">3</span>
+            <div><h3 class="ap-sec-title">Anything else</h3><p class="ap-sec-hint">Optional. A few lines about your experience or when you can start.</p></div>
+          </div>
           <!-- ADDITIONAL INFORMATION -->
           <div class="col-12">
 
@@ -466,7 +520,7 @@ include __DIR__ . '/components/header.php';
 
             <textarea
               class="form-control"
-              id="pub-notes"
+              id="pub-notes" placeholder="A few lines about your experience, skills and when you can start"
               name="notes"
               rows="4"
               maxlength="2000"></textarea>
@@ -613,6 +667,16 @@ include __DIR__ . '/components/header.php';
           </div>
 
 
+          <!-- WHAT HAPPENS NEXT -->
+          <div class="ap-next text-start">
+            <h3 class="ap-next-title">What happens next</h3>
+            <ol class="ap-next-list">
+              <li>Our team reviews your application, usually within a few working days.</li>
+              <li>If it fits the role, we email you to book an interview.</li>
+              <li>You can check where your application is at any time with <strong>Check my application</strong> and your key.</li>
+            </ol>
+          </div>
+
           <!-- APPLICANT CONFIRMATION -->
           <div class="form-check d-inline-block text-start">
 
@@ -697,11 +761,11 @@ include __DIR__ . '/components/header.php';
           <h2
             class="modal-title h4 brand-title"
             id="helpTitle">
-            Request help
+            Check your application
           </h2>
 
           <p class="mb-0 text-body-secondary">
-            Need to change something in your application?
+            See where your application is, or change your details.
           </p>
 
         </div>
@@ -723,9 +787,9 @@ include __DIR__ . '/components/header.php';
           When you applied, we gave you a
           <strong>secret key</strong>.
 
-          Enter it here to open your application and change your details.
+          Enter it here to see where your application is.
 
-          Keys work for <?= SECRET_KEY_DAYS ?> days after you apply.
+          For <?= SECRET_KEY_DAYS ?> days after you apply, you can also change your details with it.
 
         </p>
 
@@ -778,8 +842,8 @@ include __DIR__ . '/components/header.php';
         <button
           class="btn btn-primary"
           type="submit">
-          <i class="bi bi-unlock"></i>
-          Continue
+          <i class="bi bi-unlock" aria-hidden="true"></i>
+          Open my application
         </button>
 
       </div>
@@ -815,12 +879,11 @@ include __DIR__ . '/components/header.php';
             class="modal-title h4 brand-title"
             id="helpEditTitle"
             tabindex="-1">
-            Change your application
+            Your application
           </h2>
 
-          <p class="mb-0 text-body-secondary">
-            Your key is valid until
-            <strong class="js-expires"></strong>.
+          <p class="mb-0 text-body-secondary js-key-note">
+            <span class="js-position"></span>
           </p>
 
         </div>
@@ -837,7 +900,25 @@ include __DIR__ . '/components/header.php';
 
       <div class="modal-body">
 
-        <div class="row g-3">
+        <section class="ap-track" aria-labelledby="apTrackTitle">
+          <div class="ap-track-head">
+            <h3 class="ap-track-title" id="apTrackTitle">Where your application is</h3>
+            <span class="ap-track-now js-track-summary"></span>
+          </div>
+          <ol class="ap-steps js-track-steps"></ol>
+        </section>
+
+        <div class="ap-edit-head js-edit-head">
+          <h3 class="ap-edit-title">Change your details</h3>
+          <p class="small text-body-secondary mb-0">Your key lets you make changes until <strong class="js-expires"></strong>.</p>
+        </div>
+        <p class="ap-readonly small text-body-secondary js-readonly" hidden>
+          <i class="bi bi-lock" aria-hidden="true"></i>
+          Your key can no longer change your details (it expired on <strong class="js-expired-on"></strong>), but you can still check your progress here.
+          If something needs correcting, please reply to any email from us.
+        </p>
+
+        <div class="row g-3 js-edit-fields">
 
 
           <div class="col-md-5">
@@ -850,7 +931,7 @@ include __DIR__ . '/components/header.php';
 
             <input
               class="form-control"
-              id="he-last_name"
+              id="he-last_name" placeholder="Dela Cruz"
               name="last_name"
               required
               maxlength="40"
@@ -869,7 +950,7 @@ include __DIR__ . '/components/header.php';
 
             <input
               class="form-control"
-              id="he-first_name"
+              id="he-first_name" placeholder="Juan"
               name="first_name"
               required
               maxlength="40"
@@ -888,7 +969,7 @@ include __DIR__ . '/components/header.php';
 
             <input
               class="form-control text-center"
-              id="he-middle_initial"
+              id="he-middle_initial" placeholder="P"
               name="middle_initial"
               maxlength="1"
               autocomplete="off">
@@ -907,7 +988,7 @@ include __DIR__ . '/components/header.php';
             <input
               class="form-control"
               type="email"
-              id="he-email"
+              id="he-email" placeholder="juan.delacruz@gmail.com"
               name="email"
               required
               autocomplete="email">
@@ -929,14 +1010,17 @@ include __DIR__ . '/components/header.php';
               id="he-phone"
               name="phone"
               inputmode="numeric"
-              pattern="[0-9]{7,15}"
-              title="Numbers only (0-9), 7 to 15 digits"
-              maxlength="15"
+              pattern="09[0-9]{9}"
+              title="11 digits starting with 09"
+              minlength="11"
+              maxlength="11"
+              placeholder="09171234567"
+              data-ph-mobile
               autocomplete="tel-national"
               aria-describedby="he-phoneHelp">
 
             <div id="he-phoneHelp" class="form-text">
-              Numbers only (0-9). No spaces, dashes or + sign.
+              Mobile number: 11 digits starting with 09.
             </div>
 
           </div>
@@ -1035,7 +1119,7 @@ include __DIR__ . '/components/header.php';
 
             <textarea
               class="form-control"
-              id="he-notes"
+              id="he-notes" placeholder="A few lines about your experience, skills and when you can start"
               name="notes"
               rows="4"
               maxlength="2000"></textarea>
@@ -1067,7 +1151,7 @@ include __DIR__ . '/components/header.php';
         </button>
 
         <button
-          class="btn btn-primary"
+          class="btn btn-primary js-save"
           type="submit">
           <i class="bi bi-check2-circle"></i>
           Save changes
@@ -1084,7 +1168,7 @@ include __DIR__ . '/components/header.php';
 
 <!-- PAGE JAVASCRIPT -->
 <script src="<?= url('scripts/careers.js') ?>?v=<?= (int)@filemtime(__DIR__ . '/scripts/careers.js') ?>"></script>
-<script src="<?= url('scripts/help.js') ?>"></script>
+<script src="<?= url('scripts/help.js') ?>?v=<?= (int)@filemtime(__DIR__ . '/scripts/help.js') ?>"></script>
 <script src="<?= url('scripts/apply-extras.js') ?>?v=<?= (int)@filemtime(__DIR__ . '/scripts/apply-extras.js') ?>"></script>
 
 

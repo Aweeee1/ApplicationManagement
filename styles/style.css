@@ -449,3 +449,45 @@ img, svg, video { max-width: 100%; }
   .app-nav .navbar-brand img { width: 30px; height: 30px; }
   .app-nav .navbar-toggler { padding: .3rem .5rem; }
 }
+
+/* ---- Messages in the corner (toasts) ---- */
+.toast-stack { position: fixed; right: 1rem; bottom: 1rem; z-index: 1090; display: flex; flex-direction: column; gap: .5rem; width: min(26rem, calc(100vw - 2rem)); pointer-events: none; }
+.app-toast {
+  --t: #15803d; pointer-events: auto; display: flex; align-items: flex-start; gap: .7rem; padding: .8rem .8rem .8rem 1rem;
+  background: var(--card-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); border-left: 4px solid var(--t);
+  border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); line-height: 1.45; transition: opacity .2s, transform .2s;
+}
+.app-toast > .bi { color: var(--t); font-size: 1.15rem; line-height: 1.3; }
+.app-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.app-toast .btn-close { flex: none; font-size: .75rem; margin-top: .2rem; }
+.app-toast.is-danger { --t: #dc2626; } .app-toast.is-warning { --t: #d97706; } .app-toast.is-info { --t: #2563eb; }
+[data-bs-theme="dark"] .app-toast { --t: #4ade80; } [data-bs-theme="dark"] .app-toast.is-danger { --t: #f87171; }
+[data-bs-theme="dark"] .app-toast.is-warning { --t: #fbbf24; } [data-bs-theme="dark"] .app-toast.is-info { --t: #93c5fd; }
+.app-toast.is-leaving { opacity: 0; transform: translateY(6px); }
+@media (max-width: 575.98px) { .toast-stack { left: .75rem; right: .75rem; bottom: .75rem; width: auto; } }
+
+/* ---- Page loading bar ---- */
+.page-loading { position: fixed; top: 0; left: 0; z-index: 2000; height: 3px; width: 0; background: var(--accent); opacity: 0; pointer-events: none; }
+.is-navigating .page-loading { opacity: 1; width: 85%; transition: width 8s cubic-bezier(.08, .8, .2, 1), opacity .15s; }
+@media (prefers-reduced-motion: reduce) { .is-navigating .page-loading { width: 100%; transition: opacity .15s; } }
+
+/* ---- Pop-up date calendar (flatpickr, see scripts/app.js), matched to light and dark themes ---- */
+.flatpickr-calendar.date-pop { background: var(--card-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .22); font-family: inherit; }
+.flatpickr-calendar.date-pop::before, .flatpickr-calendar.date-pop::after { display: none; }
+.date-pop .flatpickr-months .flatpickr-month, .date-pop .flatpickr-current-month .flatpickr-monthDropdown-months, .date-pop .flatpickr-current-month input.cur-year,
+.date-pop span.flatpickr-weekday, .date-pop .flatpickr-day { color: var(--bs-body-color); background: transparent; fill: var(--bs-body-color); }
+.date-pop .flatpickr-current-month .flatpickr-monthDropdown-months option { background: var(--card-bg); color: var(--bs-body-color); }
+.date-pop .flatpickr-months .flatpickr-prev-month, .date-pop .flatpickr-months .flatpickr-next-month { color: var(--bs-body-color); fill: var(--bs-body-color); }
+.date-pop .flatpickr-months .flatpickr-prev-month svg, .date-pop .flatpickr-months .flatpickr-next-month svg { fill: currentColor; }
+.date-pop .flatpickr-months .flatpickr-prev-month:hover svg, .date-pop .flatpickr-months .flatpickr-next-month:hover svg { fill: var(--accent); }
+.date-pop span.flatpickr-weekday { color: var(--bs-secondary-color); font-weight: 600; }
+.date-pop .flatpickr-day.prevMonthDay, .date-pop .flatpickr-day.nextMonthDay { color: var(--bs-secondary-color); opacity: .6; }
+.date-pop .flatpickr-day.flatpickr-disabled, .date-pop .flatpickr-day.flatpickr-disabled:hover { color: var(--bs-secondary-color); opacity: .35; background: transparent; border-color: transparent; }
+.date-pop .flatpickr-day:hover, .date-pop .flatpickr-day:focus { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: transparent; }
+.date-pop .flatpickr-day.today { border-color: var(--accent); }
+.date-pop .flatpickr-day.selected, .date-pop .flatpickr-day.selected:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); opacity: 1; }
+.date-pop .flatpickr-day:focus-visible, .date-pop .flatpickr-prev-month:focus-visible, .date-pop .flatpickr-next-month:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+input.flatpickr-input.form-control[readonly] { cursor: pointer; background-color: var(--bs-body-bg); }
+@media (pointer: coarse) { .date-pop .flatpickr-day { height: 42px; line-height: 42px; } }
+@media (prefers-reduced-motion: reduce) { .flatpickr-calendar.date-pop.animate.open { animation: none; } }
+@media (forced-colors: active) { .date-pop .flatpickr-day.selected { outline: 2px solid Highlight; } }

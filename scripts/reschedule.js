@@ -50,7 +50,7 @@
 
   const pad = n => String(n).padStart(2, '0');
   const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - (d.getMinutes() % 5)); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-  const syncWhere = () => { const w = WHERE[mode.value] || WHERE.in_person; whereLabel.textContent = w[0]; where.placeholder = w[1]; };
+  const syncWhere = () => { const w = WHERE[mode.value] || WHERE.in_person; whereLabel.textContent = w[0]; where.placeholder = w[1]; if (window.roomSync) window.roomSync(where); };
   mode.addEventListener('change', syncWhere);
 
   const fill = d => {
