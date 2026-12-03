@@ -61,23 +61,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$closed) {
 $_SESSION['form_shown'] = time();
 $title = 'Create account';
 $bodyClass = 'auth-page'; $forceDark = true;
+$extraCss = ['styles/public.css', 'styles/auth.css'];
 include __DIR__ . '/../components/header.php';
 ?>
-<div class="auth-wrap">
-  <aside class="auth-side" aria-hidden="true">
-    <img src="<?= url('assets/img/logo.jpg') ?>" alt="" width="84" height="84" >
-    <h2 class="brand-title">Join the team</h2>
-    <p>Ask for a staff account. It only takes a minute.</p>
-    <ul class="auth-points"><li><i class="bi bi-1-circle"></i> Fill in the form</li><li><i class="bi bi-2-circle"></i> An administrator approves it</li><li><i class="bi bi-3-circle"></i> Sign in and get started</li></ul>
+<div class="container-xl auth-layout">
+
+  <section class="auth-intro">
+    <h1 class="auth-title"><?= $first ? 'Create the administrator account' : 'Ask for a staff account' ?></h1>
+    <p class="auth-lede"><?= $first
+      ? 'This is a new installation. The first account becomes the HR Director and can approve everyone else.'
+      : 'For La Rose Noire HR staff. An administrator approves new accounts before they can be used.' ?></p>
+    <?php if (!$first && !$closed): ?>
+      <ol class="cr-steps auth-steps">
+        <li><strong>Fill in the form</strong><span>Use your work email address.</span></li>
+        <li><strong>An administrator approves it</strong><span>New accounts start at the HR Assistant level.</span></li>
+        <li><strong>Sign in</strong><span>Use the email and password you chose here.</span></li>
+      </ol>
+    <?php endif; ?>
+  </section>
+
+  <aside class="auth-note">
+    <i class="bi bi-briefcase" aria-hidden="true"></i>
+    <div>
+      <strong>Applying for a job?</strong>
+      You do not need an account. <a href="<?= url('index.php') ?>">See the open roles</a> and apply from there.
+    </div>
   </aside>
-  <div class="auth-card card <?= $errors ? 'shake' : '' ?>">
-    <div class="card-body p-4 p-md-5">
-      <h1 class="brand-title mb-1"><?= $first ? 'Create the administrator account' : 'Ask for an account' ?></h1>
+
+  <div class="auth-panel card <?= $errors ? 'shake' : '' ?>">
+    <div class="card-body">
       <?php if ($closed): ?>
         <div class="alert alert-info mt-3" role="status">New accounts are created by an administrator. Please ask them to add you.</div>
-        <a class="btn btn-primary btn-lg w-100" href="<?= url('auth/login.php') ?>">Back to sign in</a>
+        <a class="btn btn-blush btn-lg w-100" href="<?= url('auth/login.php') ?>">Back to sign in</a>
       <?php else: ?>
-      <p class="text-body-secondary mb-4">Fields marked <span class="req">*</span> are required.</p>
+      <p class="auth-small mt-0 mb-3">Fields marked <span class="req">*</span> are required.</p>
       <?php if ($errors): ?><div class="alert alert-danger" role="alert"><strong>Please fix this:</strong><ul class="mb-0 mt-1"><?php foreach ($errors as $er): ?><li><?= e($er) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
       <form method="post" class="js-auth js-signup" novalidate>
         <input type="hidden" name="csrf" value="<?= csrf() ?>">
@@ -85,11 +102,11 @@ include __DIR__ . '/../components/header.php';
         <?php if ($needKey): ?><div class="mb-3"><label class="form-label" for="setup_key">Setup key <span class="req">*</span></label>
           <input class="form-control form-control-lg" id="setup_key" name="setup_key" required autocomplete="off"><div class="form-text">This keeps strangers from taking over a new site. It is set in <code>connection/config.php</code>.</div></div><?php endif; ?>
         <div class="row g-3 mb-3">
-          <div class="col-12 col-md-5"><label class="form-label" for="last_name">Last name <span class="req">*</span></label>
+          <div class="col-12"><label class="form-label" for="last_name">Last name <span class="req">*</span></label>
             <input class="form-control form-control-lg" id="last_name" name="last_name" required maxlength="40" autocomplete="family-name" value="<?= e($lastName) ?>"></div>
-          <div class="col-8 col-md-5"><label class="form-label" for="first_name">First name <span class="req">*</span></label>
+          <div class="col-8"><label class="form-label" for="first_name">First name <span class="req">*</span></label>
             <input class="form-control form-control-lg" id="first_name" name="first_name" required maxlength="40" autocomplete="given-name" value="<?= e($firstName) ?>"></div>
-          <div class="col-4 col-md-2"><label class="form-label" for="middle_initial">M.I.</label>
+          <div class="col-4"><label class="form-label" for="middle_initial">M.I.</label>
             <input class="form-control form-control-lg text-center" id="middle_initial" name="middle_initial" maxlength="2" autocomplete="off" aria-describedby="miHelp" value="<?= e($mi) ?>"></div>
           <div class="col-12"><div id="miHelp" class="form-text mt-0">Middle initial is one letter. Leave it empty if you do not have one.</div></div>
         </div>
@@ -104,15 +121,16 @@ include __DIR__ . '/../components/header.php';
           <div class="caps-note d-none" role="status"><i class="bi bi-capslock-fill"></i> Caps Lock is on</div>
           <div class="meter" aria-hidden="true"><span></span></div>
           <div id="pwHelp" class="form-text" aria-live="polite">Use at least <?= MIN_PASSWORD ?> characters. A short sentence works well, like <em>"blue tea at five"</em>.</div></div>
-        <div class="mb-4"><label class="form-label" for="confirm">Confirm Password<span class="req">*</span></label>
+        <div class="mb-4"><label class="form-label" for="confirm">Confirm password <span class="req">*</span></label>
           <input class="form-control form-control-lg" type="password" id="confirm" name="confirm" required autocomplete="new-password" maxlength="72">
           <div id="matchNote" class="form-text" aria-live="polite"></div>
           <ul class="pw-rules" aria-hidden="true"><li data-rule="len"><i class="bi bi-circle"></i> At least <?= MIN_PASSWORD ?> characters</li><li data-rule="match"><i class="bi bi-circle"></i> Both passwords match</li></ul></div>
-        <button class="btn btn-primary btn-lg w-100 js-submit"><span class="label"><?= $first ? 'Create administrator account' : 'Send my request' ?></span></button>
+        <button class="btn btn-blush btn-lg w-100 js-submit"><span class="label"><?= $first ? 'Create administrator account' : 'Send my request' ?></span></button>
       </form>
-      <p class="text-center mt-4 mb-0">Already have an account? <a href="<?= url('auth/login.php') ?>">Sign in</a></p>
+      <p class="auth-switch">Already have an account? <a href="<?= url('auth/login.php') ?>">Sign in</a></p>
       <?php endif; ?>
     </div>
   </div>
+
 </div>
 <?php include __DIR__ . '/../components/footer.php'; ?>

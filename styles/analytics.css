@@ -1,0 +1,96 @@
+/* =====================================================================
+   Analytics page (pages/analytics.php) - layout and charts.
+   Uses the dashboard's cards (styles/dashboard.css) and each person's
+   accent colour. Charts: one hue for one measure, thin bars with rounded
+   ends, a recessive grid, a hover/focus tooltip on every mark, and a table
+   view for the time chart.
+   ===================================================================== */
+
+/* Period picker: one segmented row above the charts */
+.an-range { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--d-line); border-radius: 12px; background: var(--d-card); }
+.an-range a { padding: .45rem .85rem; font-size: .9rem; font-weight: 600; color: var(--d-mute); border-radius: 9px; text-decoration: none; white-space: nowrap; }
+.an-range a:hover { color: var(--d-text); background: color-mix(in srgb, var(--d-text) 6%, transparent); }
+.an-range a.on { color: var(--on-accent, #1a0a10); background: var(--d-acc); }
+.an-range a:focus-visible { outline: 3px solid var(--d-acc); outline-offset: 2px; }
+
+/* Headline numbers */
+.an-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(1.25rem * var(--sp, 1)); }
+.an-stat { display: flex; flex-direction: column; gap: .15rem; padding: 1rem 1.25rem 1.1rem; background: var(--d-card); border: 1px solid var(--d-line); border-radius: 14px; }
+.an-stat-num { font-size: 2.1rem; font-weight: 700; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.an-stat-label { font-size: .98rem; font-weight: 600; }
+.an-stat-sub { font-size: .85rem; line-height: 1.45; color: var(--d-mute); }
+
+.an-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: calc(1.25rem * var(--sp, 1)); align-items: start; }
+.an-wide { grid-column: 1 / -1; }
+.an-note { font-size: .85rem; color: var(--d-mute); }
+.an-foot { margin: 0; padding: 0 1.25rem 1.1rem; font-size: .84rem; color: var(--d-mute); }
+
+/* Shared tooltip for chart marks (hover or keyboard focus) */
+[data-tip] { position: relative; }
+[data-tip]:hover::after, [data-tip]:focus-visible::after {
+  content: attr(data-tip); position: absolute; z-index: 5; left: 50%; bottom: calc(100% + .4rem); transform: translateX(-50%);
+  width: max-content; max-width: 16rem; padding: .4rem .6rem; font-size: .8rem; font-weight: 600; line-height: 1.35; text-align: center; white-space: normal;
+  color: var(--d-card); background: var(--d-text); border-radius: 8px; pointer-events: none;
+}
+[data-tip]:focus-visible { outline: 2px solid var(--d-acc); outline-offset: 2px; border-radius: 6px; }
+
+/* Column chart: applications over time */
+.an-chart { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .5rem; padding: .5rem 1.25rem 0; }
+.an-yaxis { display: flex; flex-direction: column; justify-content: space-between; height: 12rem; font-size: .75rem; color: var(--d-mute); text-align: right; font-variant-numeric: tabular-nums; transform: translateY(-.45em); }
+.an-yaxis span { line-height: 1; height: 1em; }
+.an-plot { position: relative; height: 12rem; margin-bottom: 1.9rem; }
+.an-grid-lines { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.an-grid-lines span { height: 1px; background: color-mix(in srgb, var(--d-line) 70%, transparent); }
+.an-grid-lines span:last-child { background: var(--d-line); }
+.an-bars { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 2px; align-items: end; }
+.an-col { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; cursor: default; }
+.an-col:hover { background: color-mix(in srgb, var(--d-text) 4%, transparent); border-radius: 4px; }
+.an-bar { display: block; width: min(100%, 2.25rem); min-height: 0; background: var(--d-acc); border-radius: 4px 4px 0 0; }
+.an-bar.zero { height: 0 !important; }
+.an-x { position: absolute; top: calc(100% + .4rem); left: 50%; transform: translateX(-50%); font-size: .75rem; color: var(--d-mute); white-space: nowrap; }
+.an-table-toggle { margin: 0 1.25rem 1.1rem; font-size: .9rem; }
+.an-table-toggle summary { cursor: pointer; color: var(--d-acc-text); font-weight: 600; width: max-content; }
+.an-table-toggle[open] summary { margin-bottom: .6rem; }
+.an-table-toggle .dtable { max-width: 28rem; border: 1px solid var(--d-line); border-radius: 10px; overflow: hidden; }
+
+/* How far applications got: horizontal bars sharing one scale */
+.an-reach { list-style: none; margin: 0; padding: .25rem 1.25rem .9rem; display: grid; gap: .85rem; }
+.an-reach li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .75rem; padding: .1rem 0; }
+.an-reach-name { font-size: .93rem; font-weight: 600; }
+.an-reach-val b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.an-reach-val small { margin-left: .25rem; color: var(--d-mute); font-variant-numeric: tabular-nums; }
+.an-track { grid-column: 1 / -1; display: block; height: .55rem; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--d-text) 8%, transparent); }
+.an-track > span { display: block; height: 100%; border-radius: 99px; background: var(--d-acc); }
+
+/* Where applications come from: one split bar with a labelled legend */
+.an-split { display: flex; gap: 2px; height: .75rem; margin: .25rem 1.25rem .9rem; border-radius: 99px; overflow: hidden; }
+.an-split .web, .an-legend .key.web { background: var(--d-acc); }
+.an-split .staff, .an-legend .key.staff { background: color-mix(in srgb, var(--d-text) 35%, var(--d-card)); }
+.an-legend { list-style: none; margin: 0; padding: 0 1.25rem 1.1rem; display: grid; gap: .45rem; font-size: .93rem; }
+.an-legend li { display: flex; align-items: center; gap: .55rem; }
+.an-legend .key { width: .75rem; height: .75rem; border-radius: 3px; flex: none; }
+.an-legend b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.an-legend small { width: 2.75rem; text-align: right; color: var(--d-mute); font-variant-numeric: tabular-nums; }
+
+/* Interviews */
+.an-iv { margin: 0; padding: 0 1.25rem 1rem; display: grid; }
+.an-iv > div { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-top: 1px solid color-mix(in srgb, var(--d-line) 70%, transparent); }
+.an-iv > div:first-child { border-top: 0; }
+.an-iv dt { font-weight: 500; color: var(--d-mute); }
+.an-iv dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* By role */
+.an-roles td { vertical-align: middle; }
+.an-role-link { font-weight: 600; color: var(--d-text); }
+.an-role-link:hover { color: var(--d-acc-text); text-decoration: underline; text-underline-offset: 3px; }
+.an-inline { display: grid; grid-template-columns: 2rem minmax(4rem, 12rem); align-items: center; gap: .6rem; }
+.an-inline .an-track { grid-column: auto; }
+
+@media (max-width: 1199.98px) { .an-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 991.98px) { .an-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 575.98px) {
+  .an-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .an-stat { padding: .85rem .9rem; } .an-stat-num { font-size: 1.7rem; }
+  .an-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } .an-range a { text-align: center; padding: .45rem .5rem; }
+  .an-chart { padding-left: .75rem; padding-right: .75rem; }
+}

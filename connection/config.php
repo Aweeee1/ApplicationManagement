@@ -16,11 +16,12 @@ const SETUP_KEY         = '';   // optional: if you type a secret here, the very
 const MAX_CV_MB         = 2;    // biggest CV a visitor can upload (PHP's own default limit is 2 MB; raise upload_max_filesize in php.ini to allow more)
 const CV_REQUIRED       = true; // false = the CV is optional on the public form
 const MIN_PASSWORD      = 10;   // minimum password length (length matters more than symbols)
+const RECYCLE_DAYS      = 30;   // deleted applications and users stay in the Recycle Bin this many days before they are removed for good (0 = keep until an administrator deletes them)
 
 // ---- Applicant secret key ----
 const SECRET_KEY_DAYS = 7;      // after applying, the applicant gets a secret key that lets them change their application for this many days
 
-const STATUSES   = ['Pending', 'Reviewing', 'Interview', 'Approved', 'Rejected'];
+const STATUSES   = ['Pending', 'Reviewed', 'Scheduled for Interview', 'Interviewed', 'Shortlisted', 'Accepted', 'Rejected'];   // pipeline order; the last three are decisions (HR Supervisor and above)
 const POSITIONS  = ['Front of House', 'Kitchen Team', 'Events Coordinator', 'Marketing Associate']; // shown on the public page
 
 // URL path of this project, so links work in any sub-folder (e.g. /la-rose-noire)

@@ -6,30 +6,84 @@ function flash(string $type, string $msg): void { $_SESSION['flash'] = [$type, $
 function csrf(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(16)); }
 function csrf_ok(): bool { return hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? ''); }
 function json_out(array $data, int $code = 200) {
+    // Never answer while a transaction is still open: whatever it started is undone, so nothing is half-saved.
+    if (!empty($GLOBALS['db_tx_open'])) { try { $p = db(); if ($p->inTransaction()) $p->rollBack(); } catch (Throwable $e) {} $GLOBALS['db_tx_open'] = false; }
     http_response_code($code);
     header('Content-Type: application/json');
     echo json_encode($data);
     exit;
 }
-const PREF_ACCENTS = ['Blush' => '#f4b6cc', 'Rose' => '#9f1239', 'Gold' => '#a16207', 'Emerald' => '#047857', 'Teal' => '#0f766e', 'Indigo' => '#4338ca', 'Violet' => '#7e22ce', 'Ocean' => '#0369a1', 'Slate' => '#475569'];
-const PREF_CHOICES = ['theme' => ['light', 'dark', 'auto'], 'size' => ['100', '115', '130', '150'], 'font' => ['inter', 'atkinson', 'system', 'serif'],
-                      'space' => ['cozy', 'roomy'], 'corners' => ['round', 'square'], 'contrast' => ['0', '1'], 'motion' => ['0', '1']];
+
+// ---------------------------------------------------------------- transactions
+// Runs $fn inside one database transaction: either every write in it is saved, or none of them is.
+// If a transaction is already open, $fn simply joins it (so these calls can be nested safely).
+function db_tx(callable $fn) {
+    $pdo = db();
+    if ($pdo->inTransaction()) return $fn($pdo);
+    $pdo->beginTransaction();
+    $GLOBALS['db_tx_open'] = true;
+    try {
+        $result = $fn($pdo);
+        $pdo->commit();
+        return $result;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    } finally {
+        $GLOBALS['db_tx_open'] = false;
+    }
+}
+
+// True when a database error means a unique index refused the row (SQL Server errors 2601 and 2627).
+function is_unique_violation(Throwable $e): bool {
+    for ($x = $e; $x; $x = $x->getPrevious()) {
+        if ($x instanceof PDOException) {
+            $native = (int)($x->errorInfo[1] ?? 0);
+            if (in_array($native, [2601, 2627], true)) return true;
+            if (stripos($x->getMessage(), 'duplicate key') !== false) return true;
+        }
+    }
+    return false;
+}
+
+// The same message wherever the unique "one active public application per email and role" index refuses a row.
+const DUPLICATE_APPLICATION_MSG = 'This email address already has an application for this role that is still being looked at, so it cannot be saved twice. Open the existing application instead.';
+
+// "#1, #2, #3 … and 40 more": keeps long ID lists in the audit log readable and inside the column.
+function id_list(array $ids, int $show = 25): string {
+    $ids = array_values($ids);
+    $head = '#' . implode(', #', array_slice($ids, 0, $show));
+    return count($ids) > $show ? $head . ' … and ' . (count($ids) - $show) . ' more' : $head;
+}
+// Display settings each signed-in person can change in the Customize panel: text size, brightness and accent colour.
+// Everything else (lettering, spacing, corners, contrast, movement) is fixed by the design. Those keys are still
+// returned with their standard values, so older saved settings and the page attributes keep working.
+const PREF_ACCENTS = ['Blush' => '#f4b6cc', 'Rose' => '#9f1239', 'Indigo' => '#4338ca', 'Emerald' => '#047857', 'Ocean' => '#0369a1'];
+// Accent colours that were offered before, and the closest colour that is kept.
+const PREF_ACCENTS_RETIRED = ['#a16207' => '#9f1239', '#0f766e' => '#047857', '#7e22ce' => '#4338ca', '#475569' => '#0369a1'];
+const PREF_CHOICES = ['theme' => ['light', 'dark', 'auto'], 'size' => ['100', '115', '130']];
+const PREF_FIXED = ['font' => 'inter', 'space' => 'cozy', 'corners' => 'round', 'contrast' => '0', 'motion' => '0'];
 // Only listed values are ever accepted, so a saved setting can never inject anything into a page.
 function prefs_clean($in): array {
-    $o = ['theme' => 'dark', 'size' => '100', 'font' => 'inter', 'space' => 'cozy', 'corners' => 'round', 'contrast' => '0', 'motion' => '0', 'accent' => '#f4b6cc'];
+    $o = ['theme' => 'dark', 'size' => '100', 'accent' => '#f4b6cc'] + PREF_FIXED;
     if (!is_array($in)) return $o;
+    if (isset($in['size']) && (string)$in['size'] === '150') $in['size'] = '130';   // "Largest" was removed: use the largest size kept
     foreach (PREF_CHOICES as $k => $ok) if (isset($in[$k]) && in_array((string)$in[$k], $ok, true)) $o[$k] = (string)$in[$k];
-    if (isset($in['accent']) && in_array($in['accent'], PREF_ACCENTS, true)) $o['accent'] = $in['accent'];
+    $acc = isset($in['accent']) ? (string)$in['accent'] : '';
+    $acc = PREF_ACCENTS_RETIRED[$acc] ?? $acc;
+    if (in_array($acc, PREF_ACCENTS, true)) $o['accent'] = $acc;
     return $o;
 }
 // Text color that stays readable on top of the accent color (light accents need dark text).
 function pref_on(string $accent): string { return $accent === '#f4b6cc' ? '#1a0a10' : '#ffffff'; }
+// CSS-friendly name for a status: "Scheduled for Interview" -> "scheduled-for-interview" (used for the st-... colour classes).
+function status_slug(string $status): string { return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($status)), '-'); }
 function badge(string $status): string {
-    $c = ['Pending' => 'secondary', 'Reviewing' => 'info', 'Interview' => 'warning', 'Approved' => 'success', 'Rejected' => 'danger',
-          'active' => 'success', 'disabled' => 'secondary', 'pending' => 'warning', 'admin' => 'dark', 'staff' => 'primary'];
-    $i = ['Pending' => 'hourglass-split', 'Reviewing' => 'search', 'Interview' => 'chat-dots', 'Approved' => 'check-circle', 'Rejected' => 'x-circle',
-          'active' => 'check-circle', 'disabled' => 'slash-circle', 'pending' => 'hourglass-split', 'admin' => 'shield-check', 'staff' => 'person']; // icon + word, so color is never the only clue
-    return '<span class="badge text-bg-' . ($c[$status] ?? 'secondary') . '"><i class="bi bi-' . ($i[$status] ?? 'circle') . ' me-1" aria-hidden="true"></i>' . e(ucfirst($status)) . '</span>';
+    $c = ['Pending' => 'secondary', 'Reviewed' => 'info', 'Shortlisted' => 'primary', 'Scheduled for Interview' => 'warning', 'Interviewed' => 'primary', 'Accepted' => 'success', 'Rejected' => 'danger',
+          'active' => 'success', 'disabled' => 'secondary', 'pending' => 'warning', 'admin' => 'dark', 'staff' => 'light', 'hr_manager' => 'primary', 'hr_supervisor' => 'info', 'hr_officer' => 'secondary'];
+    $i = ['Pending' => 'hourglass-split', 'Reviewed' => 'clipboard-check', 'Shortlisted' => 'star', 'Scheduled for Interview' => 'calendar-event', 'Interviewed' => 'chat-dots', 'Accepted' => 'check-circle', 'Rejected' => 'x-circle',
+          'active' => 'check-circle', 'disabled' => 'slash-circle', 'pending' => 'hourglass-split', 'admin' => 'shield-check', 'staff' => 'person', 'hr_manager' => 'briefcase', 'hr_supervisor' => 'person-lines-fill', 'hr_officer' => 'person-check']; // icon + word, so color is never the only clue
+    return '<span class="badge text-bg-' . ($c[$status] ?? 'secondary') . '"><i class="bi bi-' . ($i[$status] ?? 'circle') . ' me-1" aria-hidden="true"></i>' . e(isset(ROLES[$status]) ? role_label($status) : ucfirst($status)) . '</span>';
 }
 
 // ---------------------------------------------------------------- security helpers

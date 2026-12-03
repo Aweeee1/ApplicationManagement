@@ -6,7 +6,7 @@
 //      be shown by a browser, so the file name and size are shown instead.
 (() => {
   // ---------- 1. Digits-only phone, single-letter middle initial ----------
-  document.querySelectorAll('#applyModal form, #helpModal form').forEach(form => {
+  document.querySelectorAll('#applyModal form, #helpModal form, #appModal form').forEach(form => {
     const phone = form.elements.phone;
     if (phone) {
       phone.addEventListener('keypress', e => {
@@ -125,5 +125,5 @@
     if (modal) modal.addEventListener('hidden.bs.modal', () => { clearView(); panel.hidden = true; lastFile = null; });
   };
 
-  ['pub-cv', 'he-cv'].forEach(id => { const el = document.getElementById(id); if (el) attach(el); });
+  ['pub-cv', 'he-cv', 'app-cv'].forEach(id => { const el = document.getElementById(id); if (el) attach(el); });
 })();

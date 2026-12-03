@@ -1,0 +1,181 @@
+<?php
+// Status history and interview scheduling.
+//   status_log()      writes one row to apptrack_status_history every time an application's status is set.
+//   interview_*()     one scheduled interview per application, kept in apptrack_interviews.
+// Every function quietly does nothing if its table has not been created yet (run connection/features_update.sql once),
+// so the rest of the system keeps working.
+
+const INTERVIEW_MODES = ['in_person' => 'In person', 'phone' => 'Phone call', 'video' => 'Video call'];
+const INTERVIEW_DURATIONS = [15, 30, 45, 60, 90, 120];
+const STATUS_SCHEDULED = 'Scheduled for Interview';
+
+// ---- status pipeline ----
+// Which statuses an application may move to from each status. Keeping the current status is always allowed
+// (for example to change an interview time). Edit this list to change the rules; the Edit window and the
+// bulk "Change status" both follow it. Adding a new application may start at any status (for back-filled records).
+const STATUS_FLOW = [
+    'Pending'                 => ['Reviewed', 'Scheduled for Interview', 'Rejected'],
+    'Reviewed'                => ['Pending', 'Scheduled for Interview', 'Shortlisted', 'Rejected'],
+    'Scheduled for Interview' => ['Reviewed', 'Interviewed', 'Rejected'],                       // Reviewed = interview called off
+    'Interviewed'             => ['Scheduled for Interview', 'Shortlisted', 'Accepted', 'Rejected'], // another interview round
+    'Shortlisted'             => ['Scheduled for Interview', 'Accepted', 'Rejected'],
+    'Accepted'                => ['Shortlisted', 'Rejected'],                                   // offer withdrawn or declined
+    'Rejected'                => ['Reviewed'],                                                  // reopen for another look
+];
+
+// The statuses an application can be given next (its current status first). An old status that is not in
+// STATUS_FLOW is not blocked, so legacy records can always be moved on.
+function status_next(string $from): array {
+    if (!isset(STATUS_FLOW[$from])) return STATUSES;
+    return array_values(array_unique(array_merge([$from], STATUS_FLOW[$from])));
+}
+function status_can_move(string $from, string $to): bool {
+    return in_array($to, status_next($from), true);
+}
+// "Pending can only move to Reviewed, Scheduled for Interview or Rejected."
+function status_move_error(string $from, string $to): string {
+    $next = array_values(array_diff(status_next($from), [$from]));
+    $list = count($next) > 1 ? implode(', ', array_slice($next, 0, -1)) . ' or ' . end($next) : ($next[0] ?? 'no other status');
+    return "An application that is $from cannot go straight to $to. It can move to $list.";
+}
+
+function tbl_ready(string $table): bool {
+    static $cache = [];
+    if (!isset($cache[$table])) {
+        try {
+            $st = db()->prepare("SELECT OBJECT_ID(?, 'U')");
+            $st->execute(['dbo.' . $table]);
+            $v = $st->fetchColumn();
+            $cache[$table] = $v !== false && $v !== null;
+        } catch (Throwable $e) { $cache[$table] = false; }
+    }
+    return $cache[$table];
+}
+
+// ---- status history ----
+function status_log(int $appId, ?string $from, string $to, ?string $note = null, ?array $user = null): void {
+    if (!tbl_ready('apptrack_status_history')) return;
+    $u = $user ?? ($_SESSION['user'] ?? null);
+    $note = $note !== null ? trim($note) : '';
+    try {
+        db()->prepare('INSERT INTO dbo.apptrack_status_history (application_id, from_status, to_status, changed_by, changed_by_name, note) VALUES (?,?,?,?,?,?)')
+            ->execute([$appId, $from, $to, $u['id'] ?? null, mb_substr((string)($u['name'] ?? 'System'), 0, 120), $note !== '' ? mb_substr($note, 0, 500) : null]);
+    } catch (Throwable $e) {
+        error_log('status_log: ' . $e->getMessage());
+        if (db()->inTransaction()) throw $e;   // inside a transaction: undo the whole change rather than save it without its history
+    }
+}
+
+// ---- interviews ----
+function interview_current(int $appId): ?array {
+    if (!tbl_ready('apptrack_interviews') || $appId <= 0) return null;
+    $st = db()->prepare("SELECT TOP 1 id, scheduled_at, duration_minutes, mode, location_or_link, interviewer_id, interviewer_name FROM dbo.apptrack_interviews WHERE application_id = ? AND [status] = 'scheduled' ORDER BY scheduled_at DESC, id DESC");
+    $st->execute([$appId]);
+    return $st->fetch() ?: null;
+}
+
+// Checks the interview part of the form. Returns [interview data or null, list of problems].
+function clean_interview(array $in, ?array $current, int $appId): array {
+    $raw = trim((string)($in['interview_at'] ?? ''));
+    $dt = $raw !== '' ? DateTime::createFromFormat('Y-m-d\TH:i', $raw) : false;
+    if (!$dt || $dt->format('Y-m-d\TH:i') !== $raw) return [null, ['Choose the interview date and time.']];
+    $err = [];
+    $at = $dt->format('Y-m-d H:i:00');
+
+    $dur = (int)($in['interview_duration'] ?? 30);
+    if (!in_array($dur, INTERVIEW_DURATIONS, true)) { $err[] = 'Choose how long the interview will take.'; $dur = 30; }
+    $mode = (string)($in['interview_mode'] ?? 'in_person');
+    if (!isset(INTERVIEW_MODES[$mode])) { $err[] = 'Choose how the interview will be held.'; $mode = 'in_person'; }
+    $where = trim((string)($in['interview_where'] ?? ''));
+    if (mb_strlen($where) > 300) $err[] = 'The interview location or link is too long (300 characters max).';
+
+    $iid = (int)($in['interviewer_id'] ?? 0) ?: null;
+    $iname = null;
+    if ($iid) {
+        $u = db()->prepare("SELECT name FROM dbo.apptrack_users WHERE id = ? AND status = 'active'" . rb_and('user'));
+        $u->execute([$iid]);
+        $iname = $u->fetchColumn() ?: null;
+        if ($iname === null) { $err[] = 'Choose an interviewer from the list.'; $iid = null; }
+    }
+
+    // A date in the past is only accepted when it is the date already saved for this interview.
+    $changed = !$current || substr(str_replace(' ', 'T', (string)$current['scheduled_at']), 0, 16) !== $raw;
+    if ($changed && $dt->getTimestamp() < time() - 300) $err[] = 'The interview date and time has already passed. Choose a future time.';
+
+    // The same interviewer cannot be in two interviews at once.
+    if ($iid && !$err) {
+        $end = (clone $dt)->modify("+$dur minutes")->format('Y-m-d H:i:s');
+        $c = db()->prepare("SELECT TOP 1 a.applicant_name, i.scheduled_at FROM dbo.apptrack_interviews i JOIN dbo.apptrack_applications a ON a.id = i.application_id WHERE i.interviewer_id = ? AND i.[status] = 'scheduled' AND i.application_id <> ? AND i.scheduled_at < ? AND DATEADD(MINUTE, i.duration_minutes, i.scheduled_at) > ?");
+        $c->execute([$iid, $appId, $end, $at]);
+        if ($x = $c->fetch()) $err[] = $iname . ' already has an interview with ' . $x['applicant_name'] . ' at ' . date('M j, g:i A', strtotime($x['scheduled_at'])) . ' that overlaps this time. Choose another time or interviewer.';
+    }
+    return [['at' => $at, 'duration' => $dur, 'mode' => $mode, 'where' => $where !== '' ? $where : null, 'interviewer_id' => $iid, 'interviewer_name' => $iname], $err];
+}
+
+// Keeps the interviews table in step with the application's status.
+//   Scheduled for Interview  -> create or update the scheduled interview
+//   anything else            -> an open interview is marked completed (status Interviewed) or cancelled
+function interview_apply(int $appId, string $status, ?array $iv, ?array $current): void {
+    if (!tbl_ready('apptrack_interviews')) return;
+    try {
+        $pdo = db();
+        if ($status === STATUS_SCHEDULED && $iv) {
+            $vals = [$iv['at'], $iv['duration'], $iv['mode'], $iv['where'], $iv['interviewer_id'], $iv['interviewer_name']];
+            if ($current) $pdo->prepare('UPDATE dbo.apptrack_interviews SET scheduled_at=?, duration_minutes=?, mode=?, location_or_link=?, interviewer_id=?, interviewer_name=? WHERE id=?')->execute([...$vals, $current['id']]);
+            else $pdo->prepare('INSERT INTO dbo.apptrack_interviews (application_id, scheduled_at, duration_minutes, mode, location_or_link, interviewer_id, interviewer_name, created_by) VALUES (?,?,?,?,?,?,?,?)')->execute([$appId, ...$vals, $_SESSION['user']['id'] ?? null]);
+        } elseif ($current) {
+            $pdo->prepare("UPDATE dbo.apptrack_interviews SET [status] = ? WHERE application_id = ? AND [status] = 'scheduled'")->execute([$status === 'Interviewed' ? 'completed' : 'cancelled', $appId]);
+        }
+    } catch (Throwable $e) {
+        error_log('interview_apply: ' . $e->getMessage());
+        if (db()->inTransaction()) throw $e;   // inside a transaction: undo the whole change rather than leave the interview out of step
+    }
+}
+
+// ---- Interview notifications ----
+// Tells interviewers about changes to their interviews, in the bell:
+//   assigned to someone      -> "Interview assigned to you" for them
+//   moved to someone else    -> "Interview reassigned" for the person who had it
+//   new time, length or place-> "Interview changed" for the interviewer
+//   called off               -> "Interview cancelled" for the interviewer (not when it is marked Interviewed)
+// $current is the interview as it was before the save (or null), $iv the interview details saved (or null).
+// Call it after the change is saved. Nobody is notified about their own change (see notify_user()).
+function interview_notify(int $appId, string $applicant, string $position, ?array $current, ?array $iv, string $newStatus): void {
+    require_once __DIR__ . '/notifications.php';
+    $when = function (?string $at, ?string $mode = null, ?string $where = null, ?int $minutes = null): string {
+        if (!$at) return 'a time not yet set';
+        $t = strtotime($at);
+        $s = date('D j M Y', $t) . ' at ' . date('g:i A', $t);
+        if ($minutes) $s .= ' (' . $minutes . ' min)';
+        if ($mode && isset(INTERVIEW_MODES[$mode])) $s .= ', ' . strtolower(INTERVIEW_MODES[$mode]);
+        if ($where) $s .= ', ' . $where;
+        return $s;
+    };
+    $who = $applicant . ($position !== '' ? ' (' . $position . ')' : '');
+    $oldId = (int)($current['interviewer_id'] ?? 0);
+    $oldWhen = $current ? $when($current['scheduled_at'], $current['mode'], $current['location_or_link'], (int)$current['duration_minutes']) : '';
+
+    if ($newStatus === STATUS_SCHEDULED && $iv) {
+        $newId = (int)($iv['interviewer_id'] ?? 0);
+        $newWhen = $when($iv['at'], $iv['mode'], $iv['where'], (int)$iv['duration']);
+        if ($newId && $newId !== $oldId) {
+            notify_user($newId, $appId, 'interview_assigned', 'Interview assigned to you', "$who on $newWhen.");
+        }
+        if ($oldId && $oldId !== $newId) {
+            notify_user($oldId, $appId, 'interview_reassigned', 'Interview reassigned',
+                "$who on $oldWhen is now " . ($iv['interviewer_name'] ? 'with ' . $iv['interviewer_name'] : 'without an interviewer') . '. You no longer need to attend.');
+        }
+        if ($newId && $newId === $oldId) {
+            $changed = substr((string)$current['scheduled_at'], 0, 16) !== substr((string)$iv['at'], 0, 16)
+                || (int)$current['duration_minutes'] !== (int)$iv['duration']
+                || (string)$current['mode'] !== (string)$iv['mode']
+                || (string)($current['location_or_link'] ?? '') !== (string)($iv['where'] ?? '');
+            if ($changed) notify_user($newId, $appId, 'interview_changed', 'Interview changed', "$who is now on $newWhen (was " . $when($current['scheduled_at']) . ').');
+        }
+        return;
+    }
+    // The application left "Scheduled for Interview": the open interview was cancelled, unless it took place.
+    if ($current && $oldId && $newStatus !== STATUS_SCHEDULED && $newStatus !== 'Interviewed') {
+        notify_user($oldId, $appId, 'interview_cancelled', 'Interview cancelled', "$who on $oldWhen was called off. The application is now $newStatus.");
+    }
+}

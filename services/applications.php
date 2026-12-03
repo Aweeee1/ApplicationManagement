@@ -52,18 +52,46 @@ function cv_path(string $file): string { return dirname(__DIR__) . '/storage/cvs
 // Checks an uploaded file and moves it into storage/cvs under a random name.
 // Returns [stored name, original name, error message or null].
 function store_cv(array $up): array {
+    return store_upload($up, ['pdf', 'doc', 'docx']);
+}
+
+// What each allowed file type must start with, whatever its name says.
+function upload_looks_real(string $ext, string $head): bool {
+    return match ($ext) {
+        'pdf'         => str_contains($head, '%PDF'),
+        'docx'        => str_starts_with($head, "PK\x03\x04"),
+        'doc'         => str_starts_with($head, "\xD0\xCF\x11\xE0"),
+        'jpg', 'jpeg' => str_starts_with($head, "\xFF\xD8\xFF"),
+        'png'         => str_starts_with($head, "\x89PNG\r\n\x1A\n"),
+        default       => false,
+    };
+}
+
+// Shared by CVs and the other applicant documents: checks size, type and the file's real contents,
+// then moves it into storage/cvs under a random name. $exts lists the extensions allowed for this upload.
+// Returns [stored name, original name, error message or null].
+function store_upload(array $up, array $exts): array {
     $big = 'That file is too big. Please send a file under ' . MAX_CV_MB . ' MB.';
     if (in_array($up['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $up['size'] > MAX_CV_MB * 1048576) return [null, null, $big];
     if ($up['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name'])) return [null, null, 'The file did not upload. Please try again.'];
-    $orig = trim(mb_substr(preg_replace('/[^\p{L}\p{N}._ -]/u', '', basename($up['name'])), 0, 120)) ?: 'resume';
+    $orig = trim(mb_substr(preg_replace('/[^\p{L}\p{N}._ -]/u', '', basename($up['name'])), 0, 120)) ?: 'document';
     $ext = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
-    if (!in_array($ext, ['pdf', 'doc', 'docx'], true)) return [null, null, 'Please send a PDF or Word file (.pdf, .doc or .docx).'];
+    if (!in_array($ext, $exts, true)) return [null, null, upload_types_message($exts)];
     $head = (string)file_get_contents($up['tmp_name'], false, null, 0, 1024);   // the file's first bytes must match its type, whatever its name says
-    $real = match ($ext) { 'pdf' => str_contains($head, '%PDF'), 'docx' => str_starts_with($head, "PK\x03\x04"), 'doc' => str_starts_with($head, "\xD0\xCF\x11\xE0") };
-    if (!$real) return [null, null, 'That file does not look like a real PDF or Word document.'];
+    $kindName = ['pdf' => 'PDF', 'doc' => 'Word document', 'docx' => 'Word document', 'jpg' => 'JPG photo', 'jpeg' => 'JPG photo', 'png' => 'PNG image'][$ext] ?? 'file';
+    if (!upload_looks_real($ext, $head)) return [null, null, 'That file does not look like a real ' . $kindName . '.'];
     $dir = dirname(__DIR__) . '/storage/cvs';
     if (!is_dir($dir) && !mkdir($dir, 0750, true)) return [null, null, 'We could not save your file. Please try again later.'];
     $name = bin2hex(random_bytes(16)) . '.' . $ext;
     if (!move_uploaded_file($up['tmp_name'], $dir . '/' . $name)) return [null, null, 'We could not save your file. Please try again later.'];
     return [$name, $orig, null];
+}
+
+// "Please send a PDF or Word file (.pdf, .doc or .docx)." / "... or an image (.jpg or .png)."
+function upload_types_message(array $exts): string {
+    $word = array_intersect($exts, ['doc', 'docx']);
+    $img = array_intersect($exts, ['jpg', 'jpeg', 'png']);
+    $list = '.' . implode(', .', array_slice($exts, 0, -1)) . ' or .' . end($exts);
+    if ($img) return 'Please send a PDF, Word file or photo (' . $list . ').';
+    return 'Please send a PDF' . ($word ? ' or Word file' : '') . ' (' . $list . ').';
 }

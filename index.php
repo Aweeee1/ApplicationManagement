@@ -4,302 +4,232 @@ require __DIR__ . '/auth/session.php';
 require __DIR__ . '/connection/jobs.php';
 
 $jobs = jobs();
-$depts = array_values(array_unique(array_column($jobs, 'dept')));
+$deptCounts = array_count_values(array_column($jobs, 'dept'));
+$depts = array_keys($deptCounts);
 $n = count($jobs);
 
 $title = 'Careers';
 $fullWidth = true;
 $bodyClass = 'careers-page';
 $forceDark = empty($_SESSION['user']);
+$extraCss = ['styles/public.css', 'styles/careers.css'];   // shared public look + this page's layout (see components/header.php)
 
 include __DIR__ . '/components/header.php';
 ?>
 
 <div class="careers">
-<div class="container-xl">
 
-  <!-- CAREERS HERO -->
-  <section class="career-hero anim-up" aria-labelledby="heroTitle">
+  <!-- INTRODUCTION: who we are, and how applying works -->
+  <section class="cr-intro" aria-labelledby="heroTitle">
+    <div class="container-xl cr-intro-grid">
 
-    <?php foreach ([8, 30, 52, 70, 88] as $k => $x): ?>
-      <span class="petal"
-        aria-hidden="true"
-        style="--x:<?= $x ?>%;--d:<?= 12 + $k * 2 ?>s;--w:<?= $k * 1.7 ?>s;--s:<?= 14 + ($k % 3) * 6 ?>px">
-      </span>
-    <?php endforeach; ?>
+      <div class="cr-intro-text">
+        <h1 class="cr-title" id="heroTitle">Careers at <span class="cr-nowrap">La Rose Noire</span></h1>
 
-    <div class="hero-text">
-      <p class="kicker">Find your next role at</p>
+        <p class="cr-lede">
+          We make breads, pastries and confectionery in Clark Freeport Zone, Pampanga.
+          Browse the roles we are hiring for and apply online. You do not need an account.
+        </p>
 
-      <h1 class="wordmark" id="heroTitle">
-        LA ROSE NOIRE <small>Careers</small>
-      </h1>
+        <div class="cr-actions">
+          <?php if ($n > 0): ?>
+            <a class="btn btn-blush btn-lg" href="#roles">
+              See <?= $n ?> open <?= $n === 1 ? 'role' : 'roles' ?>
+            </a>
+          <?php endif; ?>
 
-      <p class="hero-copy">
-        Explore our current openings and apply for the role that matches your skills and experience.
-      </p>
+          <button type="button"
+            class="btn btn-quiet btn-lg"
+            data-bs-toggle="modal"
+            data-bs-target="#helpModal">
+            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+            Update my application
+          </button>
+        </div>
+      </div>
 
-      <p class="open-count">
-        <strong><?= $n ?></strong>
-        open <?= $n === 1 ? 'role' : 'roles' ?>
-      </p>
+      <div class="cr-steps-wrap">
+        <h2 class="cr-steps-title">How applying works</h2>
 
-      <p class="mt-3 mb-0 d-flex flex-wrap align-items-center gap-2">
-        <button type="button"
-          class="btn btn-outline-light"
-          data-bs-toggle="modal"
-          data-bs-target="#helpModal">
-          <i class="bi bi-life-preserver" aria-hidden="true"></i>
-          Request help
-        </button>
+        <ol class="cr-steps">
+          <li>
+            <strong>Choose a role</strong>
+            <span>Read what the job involves and who we are looking for.</span>
+          </li>
+          <li>
+            <strong>Send your details and CV</strong>
+            <span>Your CV can be a PDF or Word file, up to <?= MAX_CV_MB ?> MB.</span>
+          </li>
+          <li>
+            <strong>Save your secret key</strong>
+            <span>It is shown once. Use it within <?= SECRET_KEY_DAYS ?> days to change your application.</span>
+          </li>
+          <li>
+            <strong>Hear from us</strong>
+            <span>We reply by email about the next steps.</span>
+          </li>
+        </ol>
+      </div>
 
-        <small class="hero-hint">
-          Already applied? Use your secret key to change your application.
-        </small>
-      </p>
     </div>
-
-    <img
-      class="hero-rose"
-      src="<?= url('assets/img/logo.jpg') ?>"
-      alt=""
-      width="260"
-      height="260">
   </section>
 
 
-  <!-- SEARCH AND DEPARTMENT FILTER -->
-  <div class="career-tools">
+  <div class="container-xl" id="roles">
 
-    <div class="search-box">
-      <i class="bi bi-search" aria-hidden="true"></i>
+    <!-- SEARCH AND DEPARTMENT FILTER -->
+    <div class="cr-tools">
 
-      <label class="visually-hidden" for="jobSearch">
-        Search roles
-      </label>
+      <div class="cr-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <label class="visually-hidden" for="jobSearch">Search roles</label>
+        <input
+          id="jobSearch"
+          type="search"
+          placeholder="Search roles, for example technician"
+          autocomplete="off">
+      </div>
 
-      <input
-        id="jobSearch"
-        type="search"
-        placeholder="Search by role or department"
-        autocomplete="off">
-    </div>
-
-    <div class="chips" role="group" aria-label="Filter by department">
-
-      <button
-        type="button"
-        class="chip active"
-        data-dept="All"
-        aria-pressed="true">
-        All
-      </button>
-
-      <?php foreach ($depts as $d): ?>
-        <button
-          type="button"
-          class="chip"
-          data-dept="<?= e($d) ?>"
-          aria-pressed="false">
-          <?= e($d) ?>
+      <div class="cr-filter" role="group" aria-label="Filter by department">
+        <button type="button" class="chip active" data-dept="All" aria-pressed="true">
+          All roles <span class="cr-count"><?= $n ?></span>
         </button>
-      <?php endforeach; ?>
+        <?php foreach ($deptCounts as $d => $c): ?>
+          <button type="button" class="chip" data-dept="<?= e($d) ?>" aria-pressed="false">
+            <?= e($d) ?> <span class="cr-count"><?= $c ?></span>
+          </button>
+        <?php endforeach; ?>
+      </div>
 
+      <span id="showing" class="cr-showing" role="status" aria-live="polite"></span>
     </div>
 
-    <span
-      id="showing"
-      class="showing"
-      role="status"
-      aria-live="polite">
-    </span>
 
-  </div>
+    <!-- ROLE LIST AND DETAILS -->
+    <div class="cr-grid">
 
+      <ul class="cr-list" aria-label="Open roles">
 
-  <!-- JOB LIST AND DETAILS -->
-  <div class="career-grid">
+        <?php foreach ($jobs as $i => $j): $new = (int)$j['days'] < 7; ?>
+          <li>
+            <a
+              class="job-card <?= $i === 0 ? 'active' : '' ?>"
+              href="#job-<?= e($j['id']) ?>"
+              data-job="<?= e($j['id']) ?>"
+              data-dept="<?= e($j['dept']) ?>"
+              data-search="<?= e(mb_strtolower($j['title'] . ' ' . $j['dept'] . ' ' . $j['type'] . ' ' . $j['loc'] . ' ' . $j['summary'])) ?>"
+              <?= $i === 0 ? 'aria-current="true"' : '' ?>>
 
-    <ul class="job-list" aria-label="Open roles">
-
-      <?php foreach ($jobs as $i => $j): ?>
-
-        <li class="anim-up" style="--i:<?= $i ?>">
-
-          <a
-            class="job-card <?= $i === 0 ? 'active' : '' ?>"
-            href="#job-<?= e($j['id']) ?>"
-            data-job="<?= e($j['id']) ?>"
-            data-dept="<?= e($j['dept']) ?>"
-            data-search="<?= e(mb_strtolower($j['title'] . ' ' . $j['dept'] . ' ' . $j['type'] . ' ' . $j['loc'] . ' ' . $j['summary'])) ?>">
-
-            <span class="eyebrow">
-              <?= e($j['dept']) ?>
-              <i class="sep"></i>
-              <?= e($j['type']) ?>
-            </span>
-
-            <h2 class="job-title">
-              <?= e($j['title']) ?>
-            </h2>
-
-            <span class="job-meta">
-              <span>
-                <i class="bi bi-geo-alt"></i>
-                <?= e($j['loc']) ?>
+              <span class="cr-card-top">
+                <span class="cr-dept"><?= e($j['dept']) ?></span>
+                <?php if ($new): ?><span class="cr-new">New</span><?php endif; ?>
               </span>
 
-              <span>
-                <i class="bi bi-clock"></i>
-                <?= e($j['shift']) ?>
+              <span class="cr-card-title"><?= e($j['title']) ?></span>
+
+              <span class="cr-facts">
+                <span><i class="bi bi-geo-alt" aria-hidden="true"></i><?= e($j['loc']) ?></span>
+                <span><i class="bi bi-briefcase" aria-hidden="true"></i><?= e($j['type']) ?></span>
+                <span><i class="bi bi-sun" aria-hidden="true"></i><?= e($j['shift']) ?></span>
               </span>
 
-              <span>
-                Posted <?= ago($j['days']) ?>
-              </span>
-            </span>
+              <span class="cr-sum"><?= e($j['summary']) ?></span>
 
-            <span class="job-sum">
-              <?= e($j['summary']) ?>
-            </span>
+              <span class="cr-posted">Posted <?= ago((int)$j['days']) ?></span>
+            </a>
+          </li>
+        <?php endforeach; ?>
 
-          </a>
+        <li id="noJobs" class="cr-empty" <?= $n === 0 ? '' : 'hidden' ?>>
+          <?php if ($n === 0): ?>
+            <strong>We are not hiring right now.</strong>
+            New roles are posted on this page, so please check back soon.
+          <?php else: ?>
+            <strong>No roles match your search.</strong>
+            Try another word, or choose <em>All roles</em>.
+          <?php endif; ?>
         </li>
 
-      <?php endforeach; ?>
-
-      <li id="noJobs" class="no-jobs" <?= $n === 0 ? '' : 'hidden' ?>>
-        <?php if ($n === 0): ?>
-          There are no open roles at the moment. Please check back soon.
-        <?php else: ?>
-          No roles match your search. Try a different word, or choose
-          <strong>All</strong>.
-        <?php endif; ?>
-      </li>
-
-    </ul>
+      </ul>
 
 
-    <!-- JOB DETAILS -->
-    <aside
-      class="job-panel"
-      aria-label="Role details"
-      tabindex="-1"
-      <?= $n === 0 ? 'hidden' : '' ?>>
+      <!-- ROLE DETAILS -->
+      <aside class="job-panel" aria-label="Role details" tabindex="-1" <?= $n === 0 ? 'hidden' : '' ?>>
 
-      <button type="button" class="panel-back btn btn-outline-light">
-        <i class="bi bi-arrow-left"></i>
-        Back to all roles
-      </button>
+        <button type="button" class="panel-back btn btn-quiet">
+          <i class="bi bi-arrow-left" aria-hidden="true"></i>
+          All roles
+        </button>
 
-      <?php foreach ($jobs as $i => $j): ?>
+        <?php foreach ($jobs as $i => $j): ?>
+          <article class="job-detail" id="detail-<?= e($j['id']) ?>" aria-labelledby="dt-<?= e($j['id']) ?>" <?= $i === 0 ? '' : 'hidden' ?>>
 
-        <article
-          class="job-detail"
-          id="detail-<?= e($j['id']) ?>"
-          <?= $i === 0 ? '' : 'hidden' ?>>
+            <header class="cr-d-head">
+              <p class="cr-dept"><?= e($j['dept']) ?></p>
+              <h2 class="cr-d-title" id="dt-<?= e($j['id']) ?>"><?= e($j['title']) ?></h2>
 
-          <header class="detail-head">
+              <dl class="cr-d-facts">
+                <div><dt>Location</dt><dd><?= e($j['loc']) ?></dd></div>
+                <div><dt>Employment</dt><dd><?= e($j['type']) ?></dd></div>
+                <div><dt>Schedule</dt><dd><?= e($j['shift']) ?></dd></div>
+                <?php if (!empty($j['edu'])): ?>
+                  <div class="cr-d-wide"><dt>Education</dt><dd><?= e($j['edu']) ?></dd></div>
+                <?php endif; ?>
+              </dl>
+            </header>
 
-            <span class="eyebrow">
-              <?= e($j['dept']) ?>
-            </span>
+            <div class="cr-d-body">
+              <h3>About the role</h3>
+              <p><?= nl2br(e($j['about'])) ?></p>
 
-            <h2>
-              <?= e($j['title']) ?>
-            </h2>
+              <?php if (!empty($j['resp'])): ?>
+                <h3>What you will do</h3>
+                <ul>
+                  <?php foreach ($j['resp'] as $r): ?><li><?= e($r) ?></li><?php endforeach; ?>
+                </ul>
+              <?php endif; ?>
 
-            <p class="detail-meta">
+              <?php if (!empty($j['qual'])): ?>
+                <h3>What we are looking for</h3>
+                <ul>
+                  <?php foreach ($j['qual'] as $r): ?><li><?= e($r) ?></li><?php endforeach; ?>
+                </ul>
+              <?php endif; ?>
 
-              <span>
-                <i class="bi bi-geo-alt"></i>
-                <?= e($j['loc']) ?>
-              </span>
-
-              <span>
-                <i class="bi bi-clock"></i>
-                <?= e($j['type']) ?>
-              </span>
-
-              <span>
-                <i class="bi bi-brightness-high"></i>
-                <?= e($j['shift']) ?>
-              </span>
-
-            </p>
-
-            <?php if (!empty($j['edu'])): ?>
-              <p class="detail-edu">
-                <i class="bi bi-mortarboard"></i>
-                <?= e($j['edu']) ?>
+              <p class="cr-d-share">
+                <button type="button" class="btn btn-link js-copy-role-link" data-slug="<?= e($j['id']) ?>">
+                  <i class="bi bi-link-45deg" aria-hidden="true"></i>
+                  <span>Copy a link to this role</span>
+                </button>
               </p>
-            <?php endif; ?>
+            </div>
 
-            <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
-
+            <!-- stays on screen while the description scrolls -->
+            <div class="cr-d-cta">
+              <div class="cr-d-when">
+                <?php if (!empty($j['closes'])): ?>
+                  Applications close <strong><?= e($j['closes']) ?></strong>
+                <?php else: ?>
+                  Posted <?= ago((int)$j['days']) ?>
+                <?php endif; ?>
+              </div>
               <button
                 type="button"
-                class="btn btn-pink btn-lg"
+                class="btn btn-blush btn-lg"
                 data-bs-toggle="modal"
                 data-bs-target="#applyModal"
                 data-title="<?= e($j['title']) ?>">
-                Apply now
+                Apply for this role
               </button>
-
-              <span class="posted">
-                Posted <?= ago($j['days']) ?>
-              </span>
-
-              <?php if (!empty($j['closes'])): ?>
-                <span class="posted">
-                  Apply by <?= e($j['closes']) ?>
-                </span>
-              <?php endif; ?>
-
-              <button
-                type="button"
-                class="btn btn-outline-light btn-sm js-copy-role-link"
-                data-slug="<?= e($j['id']) ?>">
-                <i class="bi bi-link-45deg" aria-hidden="true"></i>
-                <span>Copy link</span>
-              </button>
-
             </div>
 
-          </header>
+          </article>
+        <?php endforeach; ?>
 
-          <div class="detail-body">
+      </aside>
 
-            <h3>About the role</h3>
-            <p><?= nl2br(e($j['about'])) ?></p>
-
-            <h3>Responsibilities</h3>
-
-            <ul>
-              <?php foreach ($j['resp'] as $r): ?>
-                <li><?= e($r) ?></li>
-              <?php endforeach; ?>
-            </ul>
-
-            <h3>Qualifications</h3>
-
-            <ul>
-              <?php foreach ($j['qual'] as $r): ?>
-                <li><?= e($r) ?></li>
-              <?php endforeach; ?>
-            </ul>
-
-          </div>
-
-        </article>
-
-      <?php endforeach; ?>
-
-    </aside>
-
+    </div>
   </div>
-
-</div>
 </div>
 
 

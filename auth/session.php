@@ -5,6 +5,8 @@ require_once __DIR__ . '/../connection/db.php';
 require_once __DIR__ . '/../services/helpers.php';
 require_once __DIR__ . '/../services/audit.php';
 require_once __DIR__ . '/../services/avatar.php';
+require_once __DIR__ . '/../services/recycle.php';
+require_once __DIR__ . '/../services/roles.php';
 
 $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
 
@@ -85,7 +87,7 @@ if (!empty($_SESSION['user'])) {
         SELECT id, name, email, role, status, prefs
         FROM dbo.apptrack_users
         WHERE id = ?
-    ");
+    " . rb_and('user'));
 
     $st->execute([$_SESSION['user']['id']]);
 
@@ -95,9 +97,11 @@ if (!empty($_SESSION['user'])) {
 
     if (time() - ($_SESSION['last'] ?? time()) > IDLE_LIMIT) {
 
-        audit('Auto logout', 'Session idle for 15 minutes');
+        $idleMin = (int)round(IDLE_LIMIT / 60);   // follows IDLE_LIMIT in connection/config.php
 
-        $reason = 'You were signed out after 15 minutes of inactivity.';
+        audit('Auto logout', "Session idle for $idleMin minutes");
+
+        $reason = "You were signed out after $idleMin minutes of inactivity.";
 
     } elseif (
         time() - ($_SESSION['started'] ?? time())

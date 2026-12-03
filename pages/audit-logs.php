@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/../auth/session.php';
-require_admin();
+require_perm('audit.view');
 $pdo = db();
 $q = trim($_GET['q'] ?? '');
 $action = trim($_GET['action'] ?? '');
@@ -25,7 +25,8 @@ $logIcon = function (string $a): string {
     if (str_contains($a, 'fail')) return 'shield-exclamation';
     if (str_contains($a, 'login') || str_contains($a, 'sign')) return 'box-arrow-in-right';
     if (str_contains($a, 'logout')) return 'box-arrow-right';
-    if (str_contains($a, 'delete') || str_contains($a, 'remove')) return 'trash3';
+    if (str_contains($a, 'restor')) return 'arrow-counterclockwise';
+    if (str_contains($a, 'delete') || str_contains($a, 'remove') || str_contains($a, 'purge') || str_contains($a, 'emptied')) return 'trash3';
     if (str_contains($a, 'creat') || str_contains($a, 'add') || str_contains($a, 'regist')) return 'plus-circle';
     if (str_contains($a, 'updat') || str_contains($a, 'edit') || str_contains($a, 'status')) return 'pencil-square';
     return 'activity';
@@ -36,8 +37,7 @@ include __DIR__ . '/../components/header.php';
 <div class="dash">
 
 <header class="hero-card slim anim-up">
-  <i class="bi bi-flower2 hero-flower" aria-hidden="true"></i>
-  <div class="hero-text"><span class="hero-date">Administration</span><h1>Audit logs</h1><p><?= $total ?> <?= $total === 1 ? 'entry' : 'entries' ?><?= ($q !== '' || $action !== '') ? ' match your filters' : ' recorded' ?></p></div>
+  <div class="hero-text"><h1>Audit logs</h1><p><?= $total ?> <?= $total === 1 ? 'entry' : 'entries' ?><?= ($q !== '' || $action !== '') ? ' match your filters' : ' recorded' ?></p></div>
 </header>
 
 <form class="toolbar anim-up" style="--i:1" method="get">
@@ -60,13 +60,7 @@ include __DIR__ . '/../components/header.php';
   </tbody>
 </table></div></section>
 
-<?php if ($pages > 1): ?>
-<nav aria-label="Pages"><ul class="pagination justify-content-center flex-wrap mb-0">
-  <li class="page-item <?= $p <= 1 ? 'disabled' : '' ?>"><a class="page-link" href="<?= $qs($p - 1) ?>"><i class="bi bi-chevron-left"></i> Previous</a></li>
-  <li class="page-item disabled"><span class="page-link">Page <?= $p ?> of <?= $pages ?></span></li>
-  <li class="page-item <?= $p >= $pages ? 'disabled' : '' ?>"><a class="page-link" href="<?= $qs($p + 1) ?>">Next <i class="bi bi-chevron-right"></i></a></li>
-</ul></nav>
-<?php endif; ?>
+<?php require_once __DIR__ . '/../components/pager.php'; page_box($p, $pages, url('pages/audit-logs.php'), ['q' => $q, 'action' => $action], 'Audit log pages', 'Showing ' . (($p - 1) * $per + 1) . '–' . min($total, $p * $per) . ' of ' . $total); ?>
 
 </div>
 <?php include __DIR__ . '/../components/footer.php'; ?>

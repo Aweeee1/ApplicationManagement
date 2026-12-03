@@ -1,5 +1,5 @@
 <?php
-// Admin-only endpoint for the bell dropdown: mark one or all notifications as read.
+// Bell dropdown endpoint: mark one or all of your own notifications as read. Open to everyone signed in.
 define('IS_API', true);
 set_exception_handler(function (Throwable $e) {
     error_log('notifications endpoint: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
@@ -8,7 +8,7 @@ set_exception_handler(function (Throwable $e) {
     exit;
 });
 require __DIR__ . '/../auth/session.php';
-require_admin();
+require_login();   // everyone has the bell; each person can only mark their own notifications (user_id = me below)
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'message' => 'Method not allowed.'], 405);
 if (!csrf_ok()) json_out(['ok' => false, 'message' => 'Your session expired. Refresh the page and try again.'], 419);
 

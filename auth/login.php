@@ -17,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $st = db()->prepare('SELECT * FROM dbo.apptrack_users WHERE email = ?');
         $st->execute([$email]);
         $u = $st->fetch();
+        if ($u && !empty($u['deleted_at'])) $u = false;   // an account in the Recycle Bin cannot sign in (same answer as an unknown email)
         // Always run one password check, even for unknown emails, so response time does not reveal which emails exist.
         $dummy = '$2y$12$aBh8ZiDXQxv.ZRk9IUieieKULxUR.e.REDQXi5MkPBoBGT2dLTQXO';
         $ok = password_verify($_POST['password'] ?? '', $u['password_hash'] ?? $dummy) && $u;
@@ -49,33 +50,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $title = 'Sign in';
 $bodyClass = 'auth-page'; $forceDark = true;
+$extraCss = ['styles/public.css', 'styles/auth.css'];
 include __DIR__ . '/../components/header.php';
 ?>
-<div class="auth-wrap">
-  <aside class="auth-side" aria-hidden="true">
-    <img src="<?= url('assets/img/logo.jpg') ?>" alt="" width="84" height="84" >
-    <h2 class="brand-title">Welcome back</h2>
-    <p>Sign in to review applications and keep the team on track.</p>
-    <ul class="auth-points"><li><i class="bi bi-shield-lock"></i> Your sign-in is protected</li><li><i class="bi bi-clock-history"></i> Signs you out when you are away</li><li><i class="bi bi-eye"></i> Show your password while typing</li></ul>
+<div class="container-xl auth-layout">
+
+  <section class="auth-intro">
+    <h1 class="auth-title">Staff sign in</h1>
+    <p class="auth-lede">For La Rose Noire HR staff, to review applications and manage open roles.</p>
+  </section>
+
+  <aside class="auth-note">
+    <i class="bi bi-briefcase" aria-hidden="true"></i>
+    <div>
+      <strong>Applying for a job?</strong>
+      You do not need an account. <a href="<?= url('index.php') ?>">See the open roles</a> and apply from there.
+    </div>
   </aside>
-  <div class="auth-card card <?= $error ? 'shake' : '' ?>">
-    <div class="card-body p-4 p-md-5">
-      <h1 class="brand-title mb-1">Sign in</h1>
-      <p class="text-body-secondary mb-4">Enter your email and password.</p>
-      <?php if ($error): ?><div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-triangle-fill"></i><div><?= e($error) ?></div></div><?php endif; ?>
+
+  <div class="auth-panel card <?= $error ? 'shake' : '' ?>">
+    <div class="card-body">
+      <?php if ($error): ?><div class="alert alert-danger d-flex gap-2" role="alert"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><div><?= e($error) ?></div></div><?php endif; ?>
       <form method="post" class="js-auth" novalidate>
         <input type="hidden" name="csrf" value="<?= csrf() ?>">
         <div class="mb-3"><label class="form-label" for="email">Email address</label>
           <input class="form-control form-control-lg" type="email" id="email" name="email" required autofocus autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" value="<?= e($_POST['email'] ?? '') ?>"></div>
         <div class="mb-2"><label class="form-label" for="password">Password</label>
           <div class="pw-field"><input class="form-control form-control-lg" type="password" id="password" name="password" required autocomplete="current-password">
-            <button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye"></i><span>Show</span></button></div>
-          <div class="caps-note d-none" role="status"><i class="bi bi-capslock-fill"></i> Caps Lock is on</div></div>
-        <button class="btn btn-primary btn-lg w-100 mt-4 js-submit"><span class="label">Sign in</span></button>
+            <button type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i><span>Show</span></button></div>
+          <div class="caps-note d-none" role="status"><i class="bi bi-capslock-fill" aria-hidden="true"></i> Caps Lock is on</div></div>
+        <button class="btn btn-blush btn-lg w-100 mt-4 js-submit"><span class="label">Sign in</span></button>
       </form>
-      <?php if (SIGNUP_OPEN): ?><p class="text-center mt-4 mb-0">New here? <a href="<?= url('auth/register.php') ?>">Ask for an account</a></p><?php endif; ?>
-      <p class="text-center small text-body-secondary mt-3 mb-0">Forgot your password? Ask an administrator to reset it for you.</p>
+      <p class="auth-small">Forgot your password? Ask an administrator to reset it for you.</p>
+      <?php if (SIGNUP_OPEN): ?><p class="auth-switch">New to the team? <a href="<?= url('auth/register.php') ?>">Ask for a staff account</a></p><?php endif; ?>
     </div>
   </div>
+
 </div>
 <?php include __DIR__ . '/../components/footer.php'; ?>

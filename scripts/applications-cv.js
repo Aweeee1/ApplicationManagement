@@ -94,6 +94,10 @@
     title.textContent = name;
     fileLabel.textContent = fileName;
 
+    // The same window previews other applicant documents too (Documents section of the applicant popup).
+    const eyebrow = modal.querySelector('.eyebrow');
+    if (eyebrow) eyebrow.textContent = button.dataset.eyebrow || 'CV preview';
+
     download.href = downloadUrl || '#';
     loading.classList.remove('d-none');
 
@@ -211,6 +215,30 @@
         }
       }
 
+      return;
+    }
+
+    // PHOTO OR SCAN (ID documents and certificates may be .jpg or .png)
+    if (['jpg', 'jpeg', 'png'].includes(ext)) {
+      try {
+        const response = await fetch(viewUrl, { credentials: 'same-origin' });
+        if (!response.ok) throw new Error('The file could not be retrieved (HTTP ' + response.status + ').');
+        const blob = await response.blob();
+        if (token !== requestToken) return;
+        objectUrl = URL.createObjectURL(blob);
+        const img = document.createElement('img');
+        img.src = objectUrl;
+        img.alt = fileName;
+        img.className = 'cv-img';
+        doc.replaceChildren(img);
+        doc.classList.remove('d-none');
+        loading.classList.add('d-none');
+        open.href = objectUrl;
+        open.classList.remove('d-none');
+      } catch (error) {
+        console.error('Image preview error:', error);
+        if (token === requestToken) showFallback('The image could not be previewed. Please use Download to view it.');
+      }
       return;
     }
 

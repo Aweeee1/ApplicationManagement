@@ -8,6 +8,9 @@ require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../services/applications.php';
 require_once __DIR__ . '/../services/secret.php';
 require_once __DIR__ . '/../services/notifications.php';
+require_once __DIR__ . '/../services/tracking.php';
+require_once __DIR__ . '/../services/duplicates.php';
+require_once __DIR__ . '/../services/documents.php';
 require_once __DIR__ . '/../connection/jobs.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -75,6 +78,19 @@ if (!in_array($f['position'], job_titles(), true)) {
     ], 422);
 }
 
+// The same email address cannot apply twice for the same role (a Rejected application does not count, so people can re-apply).
+// A matching phone number alone is accepted; staff see a "Possible duplicate" badge on the list instead.
+if (DUPLICATE_BLOCK_PUBLIC) {
+    foreach (find_duplicates($f['email'], '', $f['position']) as $dup) {
+        if ($dup['status'] === 'Rejected') continue;
+        json_out([
+            'ok' => false,
+            'duplicate' => true,
+            'message' => 'It looks like you have already applied for ' . $f['position'] . ' with this email address, and your application is still being looked at, so there is no need to send it again. If you need to change something, use the secret key you were given when you applied.'
+        ], 409);
+    }
+}
+
 // Handle CV upload.
 $cv = [null, null];
 
@@ -107,43 +123,64 @@ $pdo = db();
 
 $key = secret_new();
 
+// The application, its role link and the first status-history line are saved in one transaction,
+// so a failure part-way never leaves an application without its history.
 try {
 
-    $pdo->prepare("
-        INSERT INTO dbo.apptrack_applications
-        (
-            applicant_name,
-            last_name,
-            first_name,
-            middle_initial,
-            email,
-            phone,
-            position,
-            status,
-            notes,
-            source,
-            cv_file,
-            cv_name,
-            secret_hash,
-            secret_expires_at
-        )
-        VALUES (
-            ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, 'public', ?, ?, ?,
-            DATEADD(DAY, " . (int)SECRET_KEY_DAYS . ", GETDATE())
-        )
-    ")->execute([
-        $f['applicant_name'],
-        $f['last_name'],
-        $f['first_name'],
-        $f['middle_initial'],
-        $f['email'],
-        $f['phone'],
-        $f['position'],
-        $f['notes'],
-        $cv[0],
-        $cv[1],
-        secret_hash($key)
-    ]);
+    $id = db_tx(function (PDO $pdo) use ($f, $cv, $key) {
+
+        $pdo->prepare("
+            INSERT INTO dbo.apptrack_applications
+            (
+                applicant_name,
+                last_name,
+                first_name,
+                middle_initial,
+                email,
+                phone,
+                position,
+                status,
+                notes,
+                source,
+                cv_file,
+                cv_name,
+                secret_hash,
+                secret_expires_at
+            )
+            VALUES (
+                ?, ?, ?, ?, ?, ?, ?, 'Pending', ?, 'public', ?, ?, ?,
+                DATEADD(DAY, " . (int)SECRET_KEY_DAYS . ", GETDATE())
+            )
+        ")->execute([
+            $f['applicant_name'],
+            $f['last_name'],
+            $f['first_name'],
+            $f['middle_initial'],
+            $f['email'],
+            $f['phone'],
+            $f['position'],
+            $f['notes'],
+            $cv[0],
+            $cv[1],
+            secret_hash($key)
+        ]);
+
+        // Retrieve the newly created application ID.
+        $id = (int)$pdo->lastInsertId();
+
+        // Remember which role this application is for.
+        job_link_application($id, $f['position']);
+
+        // First line of the status history.
+        status_log($id, null, 'Pending', 'Application received from the careers page', ['id' => null, 'name' => $f['applicant_name'] . ' (applicant)']);
+
+        // The CV is also listed in the applicant's documents.
+        if ($cv[0]) {
+            doc_record($pdo, $id, 'cv', $cv[0], (string)$cv[1], 'applicant');
+        }
+
+        return $id;
+    });
 
 } catch (Throwable $e) {
 
@@ -151,15 +188,19 @@ try {
         @unlink(cv_path($cv[0]));
     }
 
+    // Two copies sent at the same moment both pass the duplicate check above; the unique index
+    // (connection/integrity_update.sql) lets only the first one in. The second gets the usual friendly answer.
+    if (is_unique_violation($e)) {
+        json_out([
+            'ok' => false,
+            'duplicate' => true,
+            'message' => 'It looks like you have already applied for ' . $f['position'] . ' with this email address, and your application is still being looked at, so there is no need to send it again. If you need to change something, use the secret key you were given when you applied.'
+        ], 409);
+    }
+
     throw $e;
 
 }
-
-// Retrieve the newly created application ID.
-$id = (int)$pdo->lastInsertId();
-
-// Remember which role this application is for.
-job_link_application($id, $f['position']);
 
 // Create the administrator notification.
 notify_admins(

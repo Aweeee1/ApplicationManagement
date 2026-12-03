@@ -1,0 +1,131 @@
+/* =====================================================================
+   Careers page (index.php) - layout only. Colours, font, navigation and
+   buttons are shared with the sign-in and sign-up pages in styles/public.css.
+   ===================================================================== */
+
+/* ---- Introduction ---- */
+.cr-intro { border-bottom: 1px solid var(--cr-line); padding: clamp(2.5rem, 6vw, 4.75rem) 0 clamp(2.25rem, 5vw, 3.75rem); }
+.cr-intro-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(2rem, 5vw, 5rem); align-items: end; }
+.cr-title {
+  font-weight: 700; font-size: clamp(2.5rem, 5.6vw, 4.5rem);
+  line-height: 1.04; letter-spacing: -.035em; margin: 0 0 1.4rem; color: var(--cr-ink);
+}
+.cr-nowrap { white-space: nowrap; }
+.cr-lede { font-size: 1.15rem; line-height: 1.65; color: var(--cr-mist); max-width: 34rem; margin: 0 0 2rem; }
+.cr-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+.cr-steps-wrap { padding-left: clamp(0rem, 3vw, 2.5rem); border-left: 1px solid var(--cr-line); }
+.cr-steps-title { font-weight: 700; font-size: 1.15rem; letter-spacing: -.01em; margin: 0 0 1.1rem; color: var(--cr-ink); }
+/* ---- Search and department filter ---- */
+#roles { scroll-margin-top: 4.5rem; }
+.cr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.25rem; padding: 2rem 0 1.5rem; }
+.cr-search { position: relative; flex: 1 1 20rem; max-width: 30rem; }
+.cr-search i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--cr-mist); pointer-events: none; }
+.cr-search input {
+  width: 100%; min-height: 3rem; padding: .5rem 1rem .5rem 2.75rem; font-size: 1.05rem; color: var(--cr-ink);
+  background: var(--cr-panel); border: 1px solid var(--cr-line); border-radius: 10px; transition: border-color .15s, box-shadow .15s;
+}
+.cr-search input::placeholder { color: #8f8088; }
+.cr-search input:focus { outline: none; border-color: var(--cr-blush); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cr-blush) 25%, transparent); }
+
+.cr-filter { display: flex; flex-wrap: wrap; gap: .5rem; }
+.careers .chip {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .3rem .95rem;
+  font-size: .95rem; font-weight: 500; color: var(--cr-ink); background: transparent;
+  border: 1px solid var(--cr-line); border-radius: 999px; transform: none; transition: background .15s, border-color .15s, color .15s;
+}
+.careers .chip:hover { border-color: var(--cr-mist); transform: none; }
+.careers .chip.active { background: var(--cr-blush); border-color: var(--cr-blush); color: #24101a; font-weight: 600; }
+.cr-count { font-size: .8rem; font-weight: 600; min-width: 1.5rem; padding: .05rem .4rem; text-align: center; border-radius: 999px; background: color-mix(in srgb, var(--cr-ink) 10%, transparent); }
+.careers .chip.active .cr-count { background: color-mix(in srgb, #24101a 14%, transparent); }
+.cr-showing { color: var(--cr-mist); font-size: .95rem; }
+
+/* ---- Role list ---- */
+.cr-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(1.5rem, 3vw, 2.75rem); align-items: start; padding-bottom: 4rem; }
+.cr-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--cr-line); }
+.cr-list > li { border-bottom: 1px solid var(--cr-line); }
+
+.careers .job-card {
+  position: relative; display: grid; gap: .45rem; padding: 1.25rem 1.25rem 1.25rem 1.5rem;
+  color: var(--cr-ink); text-decoration: none; border-radius: 0; transition: background .15s;
+}
+.careers .job-card::before { content: ""; position: absolute; left: 0; top: .9rem; bottom: .9rem; width: 3px; border-radius: 3px; background: transparent; transition: background .15s; }
+.careers .job-card:hover { background: color-mix(in srgb, var(--cr-panel) 70%, transparent); color: var(--cr-ink); }
+.careers .job-card.active { background: var(--cr-panel); }
+.careers .job-card.active::before { background: var(--cr-blush); }
+
+.cr-card-top { display: flex; align-items: center; gap: .6rem; }
+.cr-dept { font-size: .88rem; font-weight: 600; color: var(--cr-blush); margin: 0; }
+.cr-new { font-size: .75rem; font-weight: 600; padding: .05rem .5rem; border-radius: 999px; color: #0f1d24; background: var(--cr-frost); }
+.cr-card-title { font-size: 1.2rem; font-weight: 600; line-height: 1.3; color: var(--cr-ink); }
+.cr-facts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .9rem; color: var(--cr-mist); }
+.cr-facts i { margin-right: .35rem; color: var(--cr-frost); }
+.cr-sum { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .95rem; line-height: 1.55; color: #d8cbd0; }
+.cr-posted { font-size: .82rem; color: var(--cr-mist); }
+.cr-empty { padding: 2rem 1.25rem; color: var(--cr-mist); line-height: 1.6; }
+.cr-empty strong { display: block; color: var(--cr-ink); font-size: 1.05rem; margin-bottom: .2rem; }
+
+/* ---- Role details ---- */
+.careers .job-panel {
+  position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow: auto; overscroll-behavior: contain;
+  background: var(--cr-panel); border: 1px solid var(--cr-line); border-radius: 16px;
+  scrollbar-width: thin; scrollbar-color: var(--cr-line) transparent;
+}
+.careers .job-panel:focus { outline: none; }
+.careers .panel-back { display: none; }
+.careers .job-detail.swap { animation: crSwap .25s ease-out both; }
+@keyframes crSwap { from { opacity: 0; } to { opacity: 1; } }
+
+.cr-d-head { padding: 2rem 2.25rem 1.5rem; border-bottom: 1px solid var(--cr-line); }
+.cr-d-title { font-weight: 700; font-size: clamp(1.75rem, 2.8vw, 2.3rem); line-height: 1.12; letter-spacing: -.025em; margin: .35rem 0 1.4rem; color: var(--cr-ink); text-wrap: balance; }
+.cr-d-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .9rem 1.5rem; margin: 0; }
+.cr-d-facts dt { font-size: .82rem; font-weight: 500; color: var(--cr-mist); margin-bottom: .1rem; }
+.cr-d-facts dd { margin: 0; font-weight: 600; line-height: 1.4; }
+.cr-d-facts .cr-d-wide { grid-column: 1 / -1; }
+
+.cr-d-body { padding: 1.75rem 2.25rem .5rem; max-width: 44rem; }
+.cr-d-body h3 { font-weight: 700; font-size: 1.1rem; letter-spacing: -.01em; margin: 2rem 0 .7rem; color: var(--cr-ink); }
+.cr-d-body h3:first-child { margin-top: 0; }
+.cr-d-body p, .cr-d-body li { color: #ddd1d6; line-height: 1.7; }
+.cr-d-body ul { list-style: none; padding: 0; margin: 0; }
+.cr-d-body li { position: relative; padding-left: 1.4rem; margin-bottom: .55rem; }
+.cr-d-body li::before { content: ""; position: absolute; left: .2rem; top: .7em; width: .4rem; height: .4rem; border-radius: 50%; background: var(--cr-blush); }
+.cr-d-share { margin: 1.75rem 0 1.5rem; }
+.cr-d-share .btn-link { padding: 0; font-size: .92rem; color: var(--cr-frost); text-decoration: none; display: inline-flex; align-items: center; gap: .35rem; }
+.cr-d-share .btn-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The Apply bar stays at the bottom of the panel while the description scrolls. */
+.cr-d-cta {
+  position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.25rem;
+  padding: 1rem 2.25rem; background: color-mix(in srgb, var(--cr-panel) 92%, #000); border-top: 1px solid var(--cr-line);
+}
+.cr-d-when { font-size: .92rem; color: var(--cr-mist); }
+.cr-d-when strong { color: var(--cr-ink); font-weight: 600; }
+
+/* ---- Phones and small tablets ---- */
+@media (max-width: 991.98px) {
+  .cr-intro-grid { grid-template-columns: 1fr; align-items: start; }
+  .cr-steps-wrap { padding-left: 0; border-left: 0; padding-top: 1.75rem; border-top: 1px solid var(--cr-line); }
+  .cr-grid { grid-template-columns: 1fr; }
+  .cr-search { max-width: none; flex-basis: 100%; }
+  .cr-filter { flex-wrap: nowrap; overflow-x: auto; margin: 0 -.75rem; padding: 0 .75rem .25rem; scrollbar-width: none; }
+  .cr-filter::-webkit-scrollbar { display: none; }
+  .careers .chip { flex: none; }
+
+  /* The details open full screen over the list (careers.js adds .open). */
+  .careers .job-panel { display: none; position: fixed; inset: 0; z-index: 1040; top: 0; max-height: none; border: 0; border-radius: 0; background: var(--cr-bg); padding-top: env(safe-area-inset-top, 0); }
+  .careers .job-panel.open { display: block; animation: crSwap .2s ease-out both; }
+  .careers .panel-back { display: inline-flex; margin: 1rem 1.25rem 0; }
+  .cr-d-head, .cr-d-body { padding-left: 1.25rem; padding-right: 1.25rem; }
+  .cr-d-cta { padding: .85rem 1.25rem calc(.85rem + env(safe-area-inset-bottom, 0)); }
+  .cr-d-cta .btn { flex: 1 1 auto; }
+}
+
+@media (max-width: 575.98px) {
+  .cr-actions .btn { flex: 1 1 100%; justify-content: center; }
+  .cr-lede { font-size: 1.05rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .careers .job-detail.swap, .careers .job-panel.open { animation: none; }
+}

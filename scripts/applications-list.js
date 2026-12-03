@@ -1,0 +1,143 @@
+// Applications list: row selection with bulk actions, rows-per-page, and saved views.
+(() => {
+  const table = document.querySelector('table.dtable');
+  if (!table) return;
+
+  // Rows-per-page changes apply straight away.
+  const per = document.querySelector('select[name="per"]');
+  if (per && per.form) per.addEventListener('change', () => per.form.submit());
+
+  // ---------- selection ----------
+  const bar = document.getElementById('bulkBar');
+  const all = document.getElementById('selAll');
+  const boxes = () => Array.from(table.querySelectorAll('.row-sel'));
+  const countEl = document.getElementById('bulkCount');
+  const statusSel = document.getElementById('bulkStatus');
+  const applyBtn = document.getElementById('bulkApply');
+  const delBtn = document.getElementById('bulkDelete');
+  const clearBtn = document.getElementById('bulkClear');
+
+  // Ticking a box must not open the applicant's details popup (a click on the row does that).
+  table.querySelectorAll('.sel-cell').forEach(td => td.addEventListener('click', ev => ev.stopPropagation()));
+
+  const selected = () => boxes().filter(b => b.checked).map(b => b.value);
+  const refresh = () => {
+    const ids = selected(), n = ids.length, total = boxes().length;
+    boxes().forEach(b => b.closest('tr').classList.toggle('row-picked', b.checked));
+    if (all) { all.checked = n > 0 && n === total; all.indeterminate = n > 0 && n < total; }
+    if (bar) bar.classList.toggle('d-none', n === 0);
+    if (countEl) countEl.textContent = n + ' selected';
+    if (applyBtn) applyBtn.disabled = !(n > 0 && statusSel && statusSel.value);
+  };
+  table.addEventListener('change', ev => {
+    if (ev.target === all) boxes().forEach(b => { b.checked = all.checked; });
+    if (ev.target === all || ev.target.classList.contains('row-sel')) refresh();
+  });
+  if (statusSel) statusSel.addEventListener('change', refresh);
+  if (clearBtn) clearBtn.addEventListener('click', () => { boxes().forEach(b => { b.checked = false; }); refresh(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && selected().length && !document.querySelector('.modal.show')) clearBtn && clearBtn.click(); });
+  refresh();
+
+  // ---------- bulk actions (confirm first, then post to the API) ----------
+  const modalEl = document.getElementById('bulkModal');
+  if (bar && modalEl && window.bootstrap) {
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    const title = document.getElementById('bulkModalTitle');
+    const text = document.getElementById('bulkModalText');
+    const err = document.getElementById('bulkModalErr');
+    const go = document.getElementById('bulkConfirm');
+    let job = null;
+
+    const ask = (j, heading, message, label, danger) => {
+      job = j;
+      title.textContent = heading;
+      text.textContent = message;
+      err.classList.add('d-none');
+      go.textContent = label;
+      go.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+      go.disabled = false;
+      modal.show();
+    };
+    const people = n => n + (n === 1 ? ' application' : ' applications');
+
+    applyBtn.addEventListener('click', () => {
+      const ids = selected(), st = statusSel.value;
+      if (!ids.length || !st) return;
+      ask({ action: 'bulk_status', ids, status: st }, 'Change status',
+        'Set ' + people(ids.length) + ' to "' + st + '"? Each change is added to the status history. An open interview is marked completed or cancelled.', 'Change status', false);
+    });
+    if (delBtn) delBtn.addEventListener('click', () => {
+      const ids = selected();
+      if (!ids.length) return;
+      ask({ action: 'bulk_delete', ids }, 'Move to Recycle bin',
+        'Move ' + people(ids.length) + ' to the Recycle bin? Nothing is erased: you can restore them from the Recycle bin.', 'Move to Recycle bin', true);
+    });
+
+    go.addEventListener('click', async () => {
+      if (!job) return;
+      go.disabled = true;
+      const body = new URLSearchParams({ csrf: bar.dataset.csrf, action: job.action, ids: job.ids.join(',') });
+      if (job.status) body.set('status', job.status);
+      try {
+        const res = await fetch(bar.dataset.api, { method: 'POST', body, credentials: 'same-origin' });
+        if (res.status === 401) { location.href = (document.body.dataset.base || '') + '/auth/login.php'; return; }
+        let data = {};
+        try { data = await res.json(); } catch (e) { /* not JSON */ }
+        if (res.ok && data.ok) { location.reload(); return; }   // the flash message shows the result after the reload
+        err.textContent = data.message || 'Something went wrong. Please try again.';
+      } catch (e) {
+        err.textContent = 'Could not reach the server. Check your connection and try again.';
+      }
+      err.classList.remove('d-none');
+      go.disabled = false;
+    });
+  }
+
+  // ---------- saved views (kept in this browser) ----------
+  const KEY = 'apptrack.views.v1';
+  const list = document.getElementById('viewsList');
+  const empty = document.getElementById('viewsEmpty');
+  const nameIn = document.getElementById('viewName');
+  const saveBtn = document.getElementById('viewSave');
+  if (!list || !nameIn || !saveBtn) return;
+
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.name === 'string' && typeof x.qs === 'string') : []; } catch (e) { return []; } };
+  const store = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  // The page number is left out so a saved view always opens on page 1.
+  const currentQs = () => { const p = new URLSearchParams(location.search); p.delete('page'); p.delete('export'); return p.toString(); };
+
+  const render = () => {
+    const views = load();
+    list.textContent = '';
+    if (empty) empty.classList.toggle('d-none', views.length > 0);
+    views.forEach((v, i) => {
+      const li = document.createElement('li');
+      li.className = 'views-item';
+      const a = document.createElement('a');
+      a.className = 'dropdown-item';
+      a.href = location.pathname + (v.qs ? '?' + v.qs : '');
+      a.textContent = v.name;
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'btn btn-sm btn-link text-danger views-del';
+      x.setAttribute('aria-label', 'Delete saved view ' + v.name);
+      x.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+      x.addEventListener('click', () => { const cur = load(); cur.splice(i, 1); store(cur); render(); });
+      li.append(a, x);
+      list.append(li);
+    });
+  };
+  const save = () => {
+    const name = nameIn.value.trim();
+    if (!name) { nameIn.focus(); return; }
+    const views = load().filter(v => v.name.toLowerCase() !== name.toLowerCase());   // same name replaces the old one
+    views.unshift({ name: name.slice(0, 40), qs: currentQs() });
+    if (!store(views.slice(0, 12))) { nameIn.setCustomValidity('Could not save in this browser.'); nameIn.reportValidity(); return; }
+    nameIn.value = '';
+    render();
+  };
+  saveBtn.addEventListener('click', save);
+  nameIn.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } });   // Enter must not submit the filter form
+  nameIn.addEventListener('input', () => nameIn.setCustomValidity(''));
+  render();
+})();

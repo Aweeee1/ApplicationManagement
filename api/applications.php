@@ -1,8 +1,10 @@
 <?php
-// Staff CRUD for applications. Create/update: any signed-in user. Delete: administrators only.
+// Staff CRUD for applications. Create/update: any signed-in user (deciding: Shortlisted, Accepted or Rejected needs HR Supervisor and above). Delete: HR Manager and above.
 define('IS_API', true);
 require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../services/applications.php';
+require_once __DIR__ . '/../services/tracking.php';
+require_once __DIR__ . '/../services/documents.php';
 require_once __DIR__ . '/../connection/jobs.php';
 // Safety net for an older connection/jobs.php that has no job_titles().
 if (!function_exists('job_titles')) {
@@ -10,6 +12,8 @@ if (!function_exists('job_titles')) {
 }
 require_login();
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'message' => 'Method not allowed.'], 405);
+// A file bigger than PHP allows arrives as an empty request.
+if (empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) json_out(['ok' => false, 'message' => 'That file is too big. Please send a file under ' . MAX_CV_MB . ' MB.'], 413);
 if (!csrf_ok()) json_out(['ok' => false, 'message' => 'Your session expired. Refresh the page and try again.'], 419);
 
 $pdo = db();
@@ -17,47 +21,193 @@ $action = $_POST['action'] ?? '';
 $id = (int)($_POST['id'] ?? 0);
 
 if ($action === 'delete') {
-    if (!is_admin()) json_out(['ok' => false, 'message' => 'Only administrators can delete applications.'], 403);
-    $st = $pdo->prepare('SELECT applicant_name, cv_file FROM dbo.apptrack_applications WHERE id = ?');
+    if (!can('applications.delete')) json_out(['ok' => false, 'message' => 'Deleting applications needs ' . perm_role_label('applications.delete') . ' or above.'], 403);
+    // Nothing is erased: the row is only marked as deleted, so it can be restored from the Recycle Bin.
+    if (!recycle_ready('application')) json_out(['ok' => false, 'message' => 'Deleting is switched off until the Recycle Bin is set up. Run connection/recycle_bin.sql in SSMS once.'], 500);
+    $st = $pdo->prepare('SELECT applicant_name FROM dbo.apptrack_applications WHERE id = ? AND deleted_at IS NULL');
     $st->execute([$id]);
     $row = $st->fetch();
     if (!$row) json_out(['ok' => false, 'message' => 'Application not found.'], 404);
-    $pdo->prepare('DELETE FROM dbo.apptrack_applications WHERE id = ?')->execute([$id]);
-    if (!empty($row['cv_file'])) @unlink(cv_path($row['cv_file']));
-    audit('Deleted application', "#$id {$row['applicant_name']}");
-    flash('success', 'Application deleted.');
+    $pdo->prepare('UPDATE dbo.apptrack_applications SET deleted_at = SYSDATETIME(), deleted_by = ? WHERE id = ?')->execute([$_SESSION['user']['id'], $id]);
+    audit('Deleted application', "#$id {$row['applicant_name']} (moved to the Recycle Bin)");
+    recycle_purge_expired($pdo);
+    flash('success', 'Application moved to the Recycle Bin. You can restore it from there' . (recycle_days() > 0 ? ' for ' . recycle_days() . ' days.' : '.'));
     json_out(['ok' => true]);
 }
 
+// ---- Bulk actions (several applications at once, from the checkboxes on the list) ----
+if (in_array($action, ['bulk_status', 'bulk_delete'], true)) {
+    $ids = array_values(array_unique(array_filter(array_map('intval', preg_split('/[,\s]+/', (string)($_POST['ids'] ?? ''), -1, PREG_SPLIT_NO_EMPTY)), fn($n) => $n > 0)));
+    if (!$ids) json_out(['ok' => false, 'message' => 'Select at least one application first.'], 422);
+    if (count($ids) > 100) json_out(['ok' => false, 'message' => 'Select 100 applications or fewer at a time.'], 422);
+    $in = implode(',', array_fill(0, count($ids), '?'));
+
+    if ($action === 'bulk_delete') {
+        if (!can('applications.delete')) json_out(['ok' => false, 'message' => 'Deleting applications needs ' . perm_role_label('applications.delete') . ' or above.'], 403);
+        if (!recycle_ready('application')) json_out(['ok' => false, 'message' => 'Deleting is switched off until the Recycle Bin is set up. Run connection/recycle_bin.sql in SSMS once.'], 500);
+        $st = $pdo->prepare("SELECT id, applicant_name FROM dbo.apptrack_applications WHERE deleted_at IS NULL AND id IN ($in)");
+        $st->execute($ids);
+        $found = $st->fetchAll();
+        if (!$found) json_out(['ok' => false, 'message' => 'Those applications were not found. Refresh the page and try again.'], 404);
+        $fids = array_map(fn($r0) => (int)$r0['id'], $found);
+        $pdo->prepare('UPDATE dbo.apptrack_applications SET deleted_at = SYSDATETIME(), deleted_by = ? WHERE deleted_at IS NULL AND id IN (' . implode(',', array_fill(0, count($fids), '?')) . ')')
+            ->execute(array_merge([$_SESSION['user']['id']], $fids));
+        audit('Deleted applications (bulk)', count($fids) . ' moved to the Recycle Bin: ' . id_list($fids));
+        recycle_purge_expired($pdo);
+        $n = count($fids);
+        flash('success', $n . ($n === 1 ? ' application' : ' applications') . ' moved to the Recycle Bin. You can restore ' . ($n === 1 ? 'it' : 'them') . ' from there' . (recycle_days() > 0 ? ' for ' . recycle_days() . ' days.' : '.'));
+        json_out(['ok' => true, 'count' => $n]);
+    }
+
+    // bulk_status
+    $newStatus = (string)($_POST['status'] ?? '');
+    if (!in_array($newStatus, STATUSES, true)) json_out(['ok' => false, 'message' => 'Choose a status.'], 422);
+    if ($newStatus === STATUS_SCHEDULED) json_out(['ok' => false, 'message' => 'An interview needs a date and time, so open each application with Edit to schedule it.'], 422);
+    $decision = in_array($newStatus, ['Shortlisted', 'Accepted', 'Rejected'], true);
+    if ($decision && !can('applications.decide')) json_out(['ok' => false, 'message' => 'Shortlisting, accepting or rejecting an application needs ' . perm_role_label('applications.decide') . ' or above. Choose another status, or ask a supervisor.'], 403);
+    $note = trim((string)($_POST['status_note'] ?? '')) ?: 'Changed in bulk from the applications list';
+    $st = $pdo->prepare("SELECT id, applicant_name, position, status FROM dbo.apptrack_applications WHERE id IN ($in)" . rb_and('application'));
+    $st->execute($ids);
+    $found = $st->fetchAll();
+    if (!$found) json_out(['ok' => false, 'message' => 'Those applications were not found. Refresh the page and try again.'], 404);
+    // Applications already at this status are left alone, and so are those the pipeline does not allow to move
+    // straight to it (see STATUS_FLOW in services/tracking.php). Everything else changes together, or not at all.
+    $same = 0; $blocked = []; $ivBefore = [];
+    try {
+        $changed = db_tx(function (PDO $pdo) use ($found, $newStatus, $note, &$same, &$blocked, &$ivBefore) {
+            $changed = [];
+            foreach ($found as $r0) {
+                if ($r0['status'] === $newStatus) { $same++; continue; }
+                if (!status_can_move($r0['status'], $newStatus)) { $blocked[] = $r0; continue; }
+                $aid = (int)$r0['id'];
+                $curIv = tbl_ready('apptrack_interviews') ? interview_current($aid) : null;
+                $pdo->prepare('UPDATE dbo.apptrack_applications SET status = ? WHERE id = ?')->execute([$newStatus, $aid]);
+                status_log($aid, $r0['status'], $newStatus, $note);
+                interview_apply($aid, $newStatus, null, $curIv);   // an open interview is completed or cancelled, same as when editing one by one
+                if ($curIv) $ivBefore[] = [$aid, $r0['applicant_name'], (string)$r0['position'], $curIv];
+                $changed[] = $aid;
+            }
+            return $changed;
+        });
+    } catch (Throwable $e) {
+        if (is_unique_violation($e)) json_out(['ok' => false, 'message' => 'Nothing was changed: one of the selected applicants has applied again for the same role, so reopening the old application would make a duplicate. Open them one by one instead.'], 409);
+        throw $e;
+    }
+    if ($changed) audit('Changed status (bulk)', count($changed) . " application(s) set to $newStatus: " . id_list($changed));
+    foreach ($ivBefore as [$aid, $aname, $apos, $curIv]) interview_notify($aid, $aname, $apos, $curIv, null, $newStatus);   // tell interviewers whose interviews were called off
+    $n = count($changed);
+    $parts = [];
+    if ($same) $parts[] = "$same already had that status.";
+    if ($blocked) {
+        $froms = array_values(array_unique(array_column($blocked, 'status')));
+        $parts[] = count($blocked) . ' could not move straight to ' . $newStatus . ' from ' . implode(' / ', $froms) . ' and were left as they were.';
+    }
+    if ($n === 0 && !$blocked) $msg = 'Nothing to change: the selected applications already have that status.';
+    elseif ($n === 0) $msg = 'Nothing was changed. ' . implode(' ', $parts);
+    else $msg = $n . ($n === 1 ? ' application' : ' applications') . ' set to ' . $newStatus . '.' . ($parts ? ' ' . implode(' ', $parts) : '');
+    flash($n === 0 && $blocked ? 'warning' : 'success', $msg);
+    json_out(['ok' => true, 'count' => $n, 'blocked' => count($blocked)]);
+}
+
 if (!in_array($action, ['create', 'update'], true)) json_out(['ok' => false, 'message' => 'Unknown action.'], 400);
-[$f, $err] = clean_application($_POST);
+// Same rules as the public form: last name, first name and middle initial are separate, and the phone number is digits only.
+[$f, $err] = clean_application($_POST, true);
 
 // The position must be one of the open roles. When editing, the application's current position is also accepted,
 // so records from an older role list can still be saved without being forced to change.
 $roles = job_titles();
+$existing = null;
 if ($action === 'update') {
-    $cur = $pdo->prepare('SELECT position FROM dbo.apptrack_applications WHERE id = ?');
+    $cur = $pdo->prepare('SELECT position, status, source, cv_file, cv_name FROM dbo.apptrack_applications WHERE id = ?' . rb_and('application'));
     $cur->execute([$id]);
-    if ($now = $cur->fetchColumn()) $roles[] = $now;
+    $existing = $cur->fetch();
+    if (!$existing) json_out(['ok' => false, 'message' => 'Application not found.'], 404);
+    $roles[] = $existing['position'];
 }
 if ($f['position'] !== '' && !in_array($f['position'], $roles, true)) $err[] = 'Choose one of the open positions from the list.';
+
+// A CV is required for a new application when the public form requires one. When editing, an existing CV is kept unless a new file is chosen.
+$up = $_FILES['cv'] ?? null;
+$hasUpload = $up && $up['error'] !== UPLOAD_ERR_NO_FILE;
+if ($action === 'create' && !$hasUpload && CV_REQUIRED) $err[] = 'Please attach the applicant\'s CV or resume.';
+
+// Interview details are needed when the status is Scheduled for Interview.
+$iv = null; $curIv = null;
+if (tbl_ready('apptrack_interviews')) {
+    if ($action === 'update') $curIv = interview_current($id);
+    // An application that was already scheduled before dates were recorded can still be edited without one.
+    $legacy = $action === 'update' && !$curIv && ($existing['status'] ?? '') === STATUS_SCHEDULED && trim((string)($_POST['interview_at'] ?? '')) === '';
+    if ($f['status'] === STATUS_SCHEDULED && !$legacy) {
+        [$iv, $ivErr] = clean_interview($_POST, $curIv, $action === 'update' ? $id : 0);
+        $err = array_merge($err, $ivErr);
+    }
+}
 if ($err) json_out(['ok' => false, 'message' => implode(' ', $err)], 422);
+$statusNote = trim((string)($_POST['status_note'] ?? ''));
+if (mb_strlen($statusNote) > 500) json_out(['ok' => false, 'message' => 'The status note is too long (500 characters max).'], 422);
+
+// Final decisions are for supervisors and above. Anyone may keep an application at the status it already has.
+if (in_array($f['status'], ['Shortlisted', 'Accepted', 'Rejected'], true) && !can('applications.decide')) {
+    $was = $existing['status'] ?? '';
+    if ($was !== $f['status']) json_out(['ok' => false, 'message' => 'Shortlisting, accepting or rejecting an application needs ' . perm_role_label('applications.decide') . ' or above. Choose another status, or ask a supervisor.'], 403);
+}
+
+// When editing, the status must follow the pipeline (STATUS_FLOW in services/tracking.php).
+if ($action === 'update' && !status_can_move((string)$existing['status'], $f['status']))
+    json_out(['ok' => false, 'message' => status_move_error((string)$existing['status'], $f['status'])], 422);
+
+// Everything else is valid, so the file is stored last (a rejected form never leaves an orphan file behind).
+$cvFile = $existing['cv_file'] ?? null;
+$cvName = $existing['cv_name'] ?? null;
+$newCv = false;
+if ($hasUpload) {
+    [$stored, $orig, $problem] = store_cv($up);
+    if ($problem) json_out(['ok' => false, 'message' => $problem], 422);
+    $cvFile = $stored; $cvName = $orig; $newCv = true;
+}
+
+// The application row, its role link, its status history and its interview are saved in one transaction:
+// if any step fails, none of them is saved (and a newly uploaded CV is removed again).
+try {
+    if ($action === 'create') {
+        $newId = db_tx(function (PDO $pdo) use ($f, $cvFile, $cvName, $statusNote, $iv, $newCv) {
+            $pdo->prepare("INSERT INTO dbo.apptrack_applications (applicant_name,last_name,first_name,middle_initial,email,phone,position,status,notes,source,cv_file,cv_name,created_by) VALUES (?,?,?,?,?,?,?,?,?,'staff',?,?,?)")
+                ->execute([$f['applicant_name'], $f['last_name'], $f['first_name'], $f['middle_initial'], $f['email'], $f['phone'], $f['position'], $f['status'], $f['notes'], $cvFile, $cvName, $_SESSION['user']['id']]);
+            $newId = (int)$pdo->lastInsertId();
+            job_link_application($newId, $f['position']);
+            status_log($newId, null, $f['status'], $statusNote !== '' ? $statusNote : 'Added by staff');
+            interview_apply($newId, $f['status'], $iv, null);
+            if ($newCv) doc_record($pdo, $newId, 'cv', $cvFile, (string)$cvName, 'staff');
+            return $newId;
+        });
+    } else {
+        db_tx(function (PDO $pdo) use ($f, $cvFile, $cvName, $statusNote, $iv, $curIv, $existing, $id, $newCv) {
+            $pdo->prepare('UPDATE dbo.apptrack_applications SET applicant_name=?, last_name=?, first_name=?, middle_initial=?, email=?, phone=?, position=?, status=?, notes=?, cv_file=?, cv_name=? WHERE id=?')
+                ->execute([$f['applicant_name'], $f['last_name'], $f['first_name'], $f['middle_initial'], $f['email'], $f['phone'], $f['position'], $f['status'], $f['notes'], $cvFile, $cvName, $id]);
+            job_link_application($id, $f['position']);
+            if (($existing['status'] ?? '') !== $f['status']) status_log($id, $existing['status'] ?? null, $f['status'], $statusNote);
+            interview_apply($id, $f['status'], $iv, $curIv);
+            // A new CV becomes the current one; the replaced CV stays listed as an older version.
+            if ($newCv) doc_record($pdo, $id, 'cv', $cvFile, (string)$cvName, 'staff',
+                ['stored' => $existing['cv_file'] ?? null, 'orig' => $existing['cv_name'] ?? null, 'by' => ($existing['source'] ?? '') === 'public' ? 'applicant' : 'staff']);
+        });
+    }
+} catch (Throwable $e) {
+    if ($newCv) @unlink(cv_path($cvFile));
+    if (is_unique_violation($e)) json_out(['ok' => false, 'message' => DUPLICATE_APPLICATION_MSG], 409);
+    throw $e;
+}
+
+// Saved. Files and the audit log are handled only after the database change is final.
+// Interviewers hear about interviews assigned to them, changed, moved to someone else, or called off.
+interview_notify($action === 'create' ? $newId : $id, $f['applicant_name'], (string)$f['position'], $curIv, $iv, $f['status']);
 
 if ($action === 'create') {
-    $pdo->prepare("INSERT INTO dbo.apptrack_applications (applicant_name,email,phone,position,status,notes,source,created_by) VALUES (?,?,?,?,?,?,'staff',?)")
-        ->execute([$f['applicant_name'], $f['email'], $f['phone'], $f['position'], $f['status'], $f['notes'], $_SESSION['user']['id']]);
-    $newId = (int)$pdo->lastInsertId();
-    job_link_application($newId, $f['position']);
-    audit('Created application', "#$newId {$f['applicant_name']} ({$f['position']})");
-    flash('success', 'Application added.');
+    audit('Created application', "#$newId {$f['applicant_name']} ({$f['position']})" . ($newCv ? ' + CV' : ''));
+    flash('success', 'Application added' . ($newCv ? ' with its CV.' : '.'));
 } else {
-    $chk = $pdo->prepare('SELECT id FROM dbo.apptrack_applications WHERE id = ?');
-    $chk->execute([$id]);
-    if (!$chk->fetch()) json_out(['ok' => false, 'message' => 'Application not found.'], 404);
-    $pdo->prepare('UPDATE dbo.apptrack_applications SET applicant_name=?, email=?, phone=?, position=?, status=?, notes=? WHERE id=?')
-        ->execute([$f['applicant_name'], $f['email'], $f['phone'], $f['position'], $f['status'], $f['notes'], $id]);
-    job_link_application($id, $f['position']);
-    audit('Updated application', "#$id {$f['applicant_name']} (status: {$f['status']})");
-    flash('success', 'Application updated.');
+    if ($newCv) doc_after_cv_replaced($existing['cv_file'] ?? null);   // kept as an older version when the documents table exists
+    audit('Updated application', "#$id {$f['applicant_name']} (status: {$f['status']})" . ($newCv ? ' + new CV' : ''));
+    flash('success', 'Application updated' . ($newCv ? ' and the CV replaced.' : '.'));
 }
 json_out(['ok' => true]);

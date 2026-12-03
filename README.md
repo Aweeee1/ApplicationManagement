@@ -117,3 +117,98 @@ list and the careers page, its applications are kept, and it can be brought back
 
 Notes: a deleted role keeps its applications, and a deleted role's title can be used again by a new role. A role needs a summary before it can be opened.
 Role titles must be unique, because applications store the title.
+
+## Recycle Bin (fail-safe for deleted data)
+
+Deleting an **application** or a **user** no longer erases anything. It only sets `deleted_at`, hides the record everywhere
+(lists, dashboard totals, role counts, sign-in, the applicant's secret key, CV download) and moves it to the **Recycle bin**
+(`pages/recycle-bin.php`, administrators only, also linked from the Applications and Users pages). Roles already worked this way
+and now also appear in the bin.
+
+**Set up once:** run `connection/recycle_bin.sql` in SSMS (connected to `LRNPH_OJT`). It adds `deleted_at` / `deleted_by` to
+applications and users (and to jobs, if missing). Until it has been run, the Delete buttons for applications and users are hidden
+and the API refuses to delete, so nothing can be removed for good by accident.
+
+| In the bin you can | Notes |
+|---|---|
+| **Restore** | Brings the record back exactly as it was (a user keeps their old role and status). Roles come back closed if they were open. |
+| **Delete forever** | Applications and users only. Erases the row and its files (CV, avatar). Always asks first. |
+| **Empty** | Deletes everything of that type in the bin for good. |
+| **Auto-clean** | Applications and users older than `RECYCLE_DAYS` (default 30, in `connection/config.php`) are removed for good when an administrator opens the bin or deletes something. Set `RECYCLE_DAYS = 0` to keep items until someone deletes them. |
+
+Details worth knowing:
+- A user in the bin cannot sign in, and a signed-in user who is deleted is signed out on their next click.
+- The email of a deleted user stays reserved, so it cannot be reused until that account is restored or deleted for good.
+- CV files are kept while an application is in the bin and only erased when it is deleted for good.
+- Every delete, restore, permanent delete and auto-clean is written to the audit log.
+- Roles are never deleted for good (their applications need them), so the bin only offers **Restore** for roles.
+
+## User roles (HR hierarchy)
+
+Accounts now have one of five roles, modelled on an HR department's chain of command. Each level can do everything the levels below it can.
+
+| Level | Role (stored as) | What it can do |
+|---|---|---|
+| 5 | **HR Director** (`admin`) | Everything. Manages every account (including other directors), and is the only role that can **delete from the Recycle bin for good**. |
+| 4 | **HR Manager** (`hr_manager`) | Manages **Jobs**, **Users** below their own level, **Audit logs**; can **delete applications** (to the bin) and **restore** items from the Recycle bin. |
+| 3 | **HR Supervisor** (`hr_supervisor`) | Can **shortlist, accept or reject** applications and receives **notifications** (the bell). |
+| 2 | **HR Officer** (`hr_officer`) | Recruiter: adds and edits applications and moves them through Pending, Reviewed, Scheduled for Interview and Interviewed. |
+| 1 | **HR Assistant** (`staff`) | Entry level: adds and edits application details. Cannot shortlist, accept or reject. New sign-ups start here. |
+
+**Set up once:** run `connection/roles.sql` in SSMS. It lets the users table store the three new roles. Existing accounts are untouched: your current administrators become HR Directors and your current staff become HR Assistants. Until it has been run, only HR Director and HR Assistant can be given out, and the Users page says so.
+
+Rules for managing people (Users page):
+- You can only edit, approve or delete accounts **below your own level**, and only give out roles **below your own level**. HR Directors can manage everyone.
+- Nobody can change their own role or disable themselves, and at least one active HR Director must always exist.
+- Shortlisting, accepting or rejecting an application needs HR Supervisor or above. Lower roles can still save an application that already has one of those decisions, as long as they leave the status alone.
+- Every permission is one line in `PERMS` in `services/roles.php` (the lowest level allowed). Change a number there to move a permission up or down; names and descriptions are in `ROLES` in the same file.
+
+## Interviews, staff notes and status history
+Run `connection/features_update.sql` once (after `connection/status_update.sql`).
+
+- **Interviews:** choosing the status *Scheduled for Interview* asks for the date and time, length, how it is held (in person, phone or video), the place or link, and the interviewer. A time that has passed is refused, and an interviewer cannot be booked for two overlapping interviews. The date shows under the status in the list, in the applicant popup, and in *Upcoming interviews* on the dashboard. Moving the applicant to *Interviewed* marks the interview completed; moving them anywhere else cancels it.
+- **Staff notes:** a private thread in the applicant popup (author, time, text). Only signed-in staff can see it; applicants never do. Authors can delete their own notes, and HR Managers and above can delete any. The applicant's own text stays separate under *About the applicant*.
+- **Status history:** every status change is recorded with who made it, when, and an optional note typed in the Edit window. Applications received from the careers page start with a "Pending" entry. Existing applications get one starting entry when the SQL runs.
+- Each feature switches itself off with a short message if the SQL has not been run, so nothing else breaks.
+
+
+## Integrity and robustness update
+Run `connection/integrity_update.sql` once in SSMS (after `recycle_bin.sql`). If it finds open duplicate applications from the careers page, it lists them and stops; reject or delete the extra copies, then run it again.
+
+- **All-or-nothing saves:** adding or editing an application, applying on the careers page, an applicant's own update, and bulk status changes each run in one database transaction (`db_tx()` in `services/helpers.php`). If any step fails (row, role link, status history, interview), nothing is saved and a newly uploaded CV is removed.
+- **Duplicates blocked by the database:** the unique index `UX_apptrack_apps_public_email_role` allows only one open careers-page application per email and role, even when two copies arrive at the same moment. Staff-added applications are still only flagged.
+- **Status pipeline:** `STATUS_FLOW` in `services/tracking.php` lists where each status may go next. The Edit window only offers those choices, the server refuses others, and bulk changes skip applications that cannot make the move (the message says how many). New applications may start at any status.
+- **Audit log never blocks an action:** if writing an audit row fails, the error goes to the PHP error log and the action still completes. Long details (for example bulk changes) are shortened with "…" to fit the column, and ID lists show the first 25 and a count.
+
+## Applicant documents
+Run `connection/documents_update.sql` once in SSMS. It creates `apptrack_documents` if needed, lists every existing CV in it, and shows a check in the Results tab (the first two numbers should match).
+
+- **Every upload is recorded:** the careers form, the staff New/Edit window, the applicant's "Request help" edit and the popup's upload button each add a row with the file's kind, original name, size, type, SHA-256 fingerprint and who uploaded it (applicant or staff). This happens in the same transaction as the change to the application.
+- **CV versions:** a new CV becomes the current one and the replaced CV is kept as an *Older version* (its file is no longer deleted). `apptrack_applications.cv_file` still points at the newest CV, so the CV button, dashboard and preview work as before.
+- **Documents section (applicant popup):** lists every file with its kind, date, size and uploader, with Preview and Download. Staff can upload a CV, cover letter, certificate, ID document or other file (CVs and cover letters: PDF or Word; the others may also be JPG or PNG; up to `MAX_CV_MB`, at most 30 files per application). Uploading a CV there also makes it the current CV.
+- **ID documents** are sensitive personal data: opening or uploading them needs HR Officer or above (`documents.view_id` in `services/roles.php`). Lower roles see that one exists, without a link, and a blocked attempt is written to the audit log.
+- **Downloads** go through `api/cv.php` (`?doc=ID` for a document, `?id=ID` for the current CV): sign-in required, every preview and download is audited.
+- **Delete for good** in the Recycle bin erases every file of the application: all CV versions and all other documents.
+- Until the SQL has been run, the section shows a short message and everything else works as before (replaced CVs are then still deleted).
+
+## Analytics and interview calendar
+Both appear in the top menu. No database changes are needed; they read the applications, the status history and the interviews.
+
+- **Analytics** (`pages/analytics.php`, HR Officer and above): choose a period (30 days, 90 days, 12 months, all time) to see applications received, accepted, typical days to hire and to first review, applications per week or month (with a table view), how far applications got, where they come from, interview outcomes, and a table by role. Applications in the Recycle bin are left out.
+- **Calendar** (`pages/calendar.php`, everyone): a month grid of interviews (a day-by-day list on phones). Filter by interviewer or "My interviews", and show or hide cancelled ones. Selecting an interview opens its details with **Open application** and **Add to my calendar** (an .ics file for Outlook, Google Calendar or a phone). Interviews are still booked from an application's Edit window.
+- Who can open them is set by `calendar.view` and `analytics.view` in `PERMS` (`services/roles.php`).
+- **Optional:** run `connection/reports_update.sql` once in SSMS. It adds two indexes that keep both pages fast as data grows, and shows a checklist of every table and index today's features rely on, with the script to run for anything missing. No new tables are needed.
+
+## Interview notifications
+Run `connection/notifications_update.sql` once in SSMS. It lets the notifications table store the new interview alerts (and creates the table on a new installation).
+
+- **Everyone signed in has the bell** for their own notifications. The `notifications` permission now only decides who also gets the new-application and applicant-updated alerts (HR Supervisor and above by default).
+- **Interviewers are told** when an interview is *assigned to them*, *changed* (new date, time, length, mode or place), *reassigned* to someone else, or *cancelled* (the application left Scheduled for Interview without being marked Interviewed). Bulk status changes count too.
+- The person who makes a change is not notified about it. Disabled or deleted accounts are skipped.
+- Selecting a notification opens that applicant's details. The rules are in `interview_notify()` (`services/tracking.php`).
+
+## Rescheduling interviews
+- **Reschedule** appears in the Calendar's interview pop-up and in the Interview card of the applicant details pop-up (older applications without a date get **Set a date**). It opens one window with the current details filled in: new date and time, length, how it is held, place or link, interviewer, and an optional reason.
+- Saving (`api/interviews.php`) uses the same checks as booking (a future time, and no interviewer booked twice at once), refuses a save that changes nothing, keeps the application at Scheduled for Interview, and records "Interview moved from … to …" (with the reason) in the status history and the audit log.
+- The interviewer is notified ("Interview changed"); if it goes to someone else, the new interviewer gets "Interview assigned to you" and the previous one "Interview reassigned".
+- Shared pieces: `components/reschedule-modal.php` and `scripts/reschedule.js`. No database changes.

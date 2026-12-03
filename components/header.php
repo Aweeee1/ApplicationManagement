@@ -42,9 +42,12 @@ if ($user) {
         'pages/applications.php' => ['Applications', 'journal-text']
     ];
 
-    if (is_admin()) {
+    // Everyone signed in has the bell for their own notifications (for example "Interview assigned to you").
+    // The 'notifications' permission only decides who also receives the new-application alerts.
+    require_once __DIR__ . '/../services/notifications.php';
+    {
 
-        // Count unread notifications for this administrator.
+        // Count unread notifications for this person.
         $countStmt = db()->prepare("
             SELECT COUNT(*)
             FROM dbo.apptrack_notifications
@@ -69,11 +72,13 @@ if ($user) {
             $notifItems = $listStmt->fetchAll();
         } catch (Throwable $e) { $notifItems = []; }
 
-        $nav['pages/jobs.php'] = ['Jobs', 'briefcase'];
-        $nav['pages/users.php'] = ['Users', 'people'];
-        $nav['pages/audit-logs.php'] = ['Audit logs', 'clipboard-data'];
-
     }
+
+    if (can('calendar.view'))  $nav['pages/calendar.php'] = ['Calendar', 'calendar3'];
+    if (can('analytics.view')) $nav['pages/analytics.php'] = ['Analytics', 'bar-chart-line'];
+    if (can('jobs.manage'))  $nav['pages/jobs.php'] = ['Jobs', 'briefcase'];
+    if (can('users.manage')) $nav['pages/users.php'] = ['Users', 'people'];
+    if (can('audit.view'))   $nav['pages/audit-logs.php'] = ['Audit logs', 'clipboard-data'];
 }
 ?>
 
@@ -113,7 +118,7 @@ font-size:<?= e($prefs['size']) ?>%"
 <link rel="preconnect" href="https://fonts.googleapis.com">
 
 <link
-    href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
 
 <link
@@ -125,8 +130,14 @@ font-size:<?= e($prefs['size']) ?>%"
     rel="stylesheet">
 
 <link
-    href="<?= url('styles/style.css') ?>"
+    href="<?= url('styles/style.css') ?>?v=<?= (int)@filemtime(__DIR__ . '/../styles/style.css') ?>"
     rel="stylesheet">
+
+<?php foreach (($extraCss ?? []) as $__css): // page-specific stylesheets, e.g. styles/careers.css on the careers page ?>
+<link
+    href="<?= url($__css) ?>?v=<?= (int)@filemtime(__DIR__ . '/../' . $__css) ?>"
+    rel="stylesheet">
+<?php endforeach; ?>
 
 <?php if ($user): ?>
 <link
@@ -193,7 +204,7 @@ font-size:<?= e($prefs['size']) ?>%"
 
             <?php if ($user): ?>
 
-                <?php if (is_admin()): ?>
+                <?php if ($user): // the bell is shown to everyone signed in ?>
 
                     <div class="dropdown bell">
 
@@ -228,8 +239,9 @@ font-size:<?= e($prefs['size']) ?>%"
 
                                     $isNew = !(int)$n['is_read'];
 
-                                    $href = !empty($n['applicant_name'])
-                                        ? url('pages/applications.php?q=' . urlencode($n['applicant_name']))
+                                    // Opens the application the notification is about (its details pop-up), or the list.
+                                    $href = !empty($n['application_id']) && !empty($n['applicant_name'])
+                                        ? url('pages/applications.php?open=' . (int)$n['application_id'])
                                         : url('pages/applications.php');
 
                                 ?>
@@ -239,7 +251,7 @@ font-size:<?= e($prefs['size']) ?>%"
                                         <a class="bell-link" href="<?= e($href) ?>">
 
                                             <span class="bell-ico" aria-hidden="true">
-                                                <i class="bi bi-<?= $n['type'] === 'applicant_updated' ? 'pencil-square' : 'person-plus' ?>"></i>
+                                                <i class="bi bi-<?= e(notification_icon((string)$n['type'])) ?>"></i>
                                             </span>
 
                                             <span class="bell-text">
@@ -287,7 +299,7 @@ font-size:<?= e($prefs['size']) ?>%"
 
                         <span class="acct-text d-none d-sm-flex">
                             <span class="acct-name"><?= e($user['name']) ?></span>
-                            <span class="acct-role"><?= e($user['role']) ?></span>
+                            <span class="acct-role"><?= e(role_label($user['role'])) ?></span>
                         </span>
 
                         <i class="bi bi-chevron-down acct-caret" aria-hidden="true"></i>
@@ -319,6 +331,20 @@ font-size:<?= e($prefs['size']) ?>%"
                             <span class="hint">Photo</span>
 
                         </a>
+
+                        <?php if (can('recycle.view')): ?>
+
+                        <a
+                            class="dropdown-item <?= $page === 'recycle-bin.php' ? 'active' : '' ?>"
+                            href="<?= url('pages/recycle-bin.php') ?>">
+
+                            <i class="bi bi-trash3" aria-hidden="true"></i>
+                            Recycle bin
+                            <span class="hint">Restore deleted</span>
+
+                        </a>
+
+                        <?php endif; ?>
 
                         <button
                             type="button"
@@ -399,7 +425,23 @@ font-size:<?= e($prefs['size']) ?>%"
 
             <div class="d-flex align-items-center gap-2 py-2 py-lg-0">
 
-                <?php if (!$user): ?>
+                <?php if (!$user && ($bodyClass ?? '') === 'careers-page'): ?>
+
+                    <!-- Applicants never need an account, so the careers page only offers a quiet link for staff. -->
+                    <a class="public-link" href="<?= url('auth/login.php') ?>">
+                        <i class="bi bi-person-lock" aria-hidden="true"></i>
+                        Staff sign in
+                    </a>
+
+                <?php elseif (!$user && ($bodyClass ?? '') === 'auth-page'): ?>
+
+                    <!-- Sign-in and sign-up pages: a way back for applicants who arrived here by mistake. -->
+                    <a class="public-link" href="<?= url('index.php') ?>">
+                        <i class="bi bi-briefcase" aria-hidden="true"></i>
+                        Open roles
+                    </a>
+
+                <?php elseif (!$user): ?>
 
                     <a
                         class="btn btn-outline-primary"
@@ -491,7 +533,7 @@ font-size:<?= e($prefs['size']) ?>%"
             class="offcanvas-title h4 brand-title"
             id="prefsTitle">
 
-            Make it yours
+            Display settings
 
         </h2>
 
@@ -509,8 +551,8 @@ font-size:<?= e($prefs['size']) ?>%"
 
         <p class="text-body-secondary">
 
-            Changes show straight away and are saved to your account,
-            so they follow you to any device.
+            Choose the text size, brightness and accent colour that suit you.
+            Changes show straight away and follow you to any device.
 
         </p>
 
@@ -523,8 +565,7 @@ font-size:<?= e($prefs['size']) ?>%"
             [
                 '100' => 'Normal',
                 '115' => 'Large',
-                '130' => 'Larger',
-                '150' => 'Largest'
+                '130' => 'Larger'
             ]
         );
 
@@ -538,53 +579,6 @@ font-size:<?= e($prefs['size']) ?>%"
             ]
         );
 
-        $group(
-            'contrast',
-            '<i class="bi bi-circle-half"></i> Contrast',
-            [
-                '0' => 'Standard',
-                '1' => 'High contrast'
-            ]
-        );
-
-        $group(
-            'font',
-            '<i class="bi bi-type"></i> Lettering',
-            [
-                'inter' => 'Clean',
-                'atkinson' => 'Easy-read',
-                'system' => 'Standard',
-                'serif' => 'Classic'
-            ]
-        );
-
-        $group(
-            'space',
-            '<i class="bi bi-arrows-expand"></i> Spacing',
-            [
-                'cozy' => 'Comfortable',
-                'roomy' => 'Extra roomy'
-            ]
-        );
-
-        $group(
-            'corners',
-            '<i class="bi bi-bounding-box-circles"></i> Corners',
-            [
-                'round' => 'Rounded',
-                'square' => 'Square'
-            ]
-        );
-
-        $group(
-            'motion',
-            '<i class="bi bi-activity"></i> Movement',
-            [
-                '0' => 'Animations on',
-                '1' => 'Fewer animations'
-            ]
-        );
-
         ?>
 
 
@@ -594,7 +588,7 @@ font-size:<?= e($prefs['size']) ?>%"
 
             <legend>
                 <i class="bi bi-palette"></i>
-                Accent color
+                Accent colour
             </legend>
 
             <div class="pref-opts swatches">

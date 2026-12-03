@@ -1,0 +1,94 @@
+/* =====================================================================
+   Public pages: the careers page, staff sign-in and sign-up.
+   Shared look: La Rose Noire's black and blush, the frost blue of the rose
+   in the logo, and one modern, very readable typeface (Plus Jakarta Sans)
+   for headings and text alike. Loaded by index.php, auth/login.php and
+   auth/register.php together with their own layout file.
+   ===================================================================== */
+
+body.careers-page,
+body.auth-page {
+  --cr-bg: #140e11;       /* page */
+  --cr-panel: #1c1418;    /* raised surfaces: panels, inputs */
+  --cr-ink: #f4ecef;      /* main text */
+  --cr-mist: #b8a9b0;     /* secondary text */
+  --cr-blush: #f4b6cc;    /* brand colour: actions and selection */
+  --cr-frost: #a9c4d2;    /* the rose in the logo: tags, links, information */
+  --cr-line: #3a2a32;     /* dividers and borders */
+  --cr-font: 'Plus Jakarta Sans', system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+
+  /* Bootstrap reads these, so forms, modals and alerts follow the same palette and font. */
+  --bs-body-font-family: var(--cr-font);
+  --bs-font-sans-serif: var(--cr-font);
+  --bs-body-color: var(--cr-ink);
+  --bs-secondary-color: var(--cr-mist);
+  --bs-border-color: var(--cr-line);
+  --bs-link-color: var(--cr-frost);
+  --bs-link-color-rgb: 169, 196, 210;
+  --bs-link-hover-color: var(--cr-ink);
+  --bs-link-hover-color-rgb: 244, 236, 239;
+
+  font-family: var(--cr-font);
+  line-height: 1.6;
+  background: var(--cr-bg);
+  color: var(--cr-ink);
+  -webkit-font-smoothing: antialiased;
+}
+.careers-page h1, .careers-page h2, .careers-page h3,
+.auth-page h1, .auth-page h2, .auth-page h3 { font-family: var(--cr-font); }
+.careers-page .site-footer,
+.auth-page .site-footer { color: var(--cr-mist); border-top: 1px solid var(--cr-line); }
+html:has(body.careers-page) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(body.careers-page) { scroll-behavior: auto; } }
+
+/* ---- Navigation: visitors see one quiet link (staff sign-in, or back to the roles) ---- */
+.careers-page .app-nav, .auth-page .app-nav { background: var(--cr-bg); border-bottom: 1px solid var(--cr-line); }
+.public-link { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .2rem; font-size: .92rem; font-weight: 500; color: var(--cr-mist); text-decoration: none; }
+.public-link:hover { color: var(--cr-ink); text-decoration: underline; text-underline-offset: 3px; }
+.app-nav:has(.public-link) .navbar-toggler,
+.app-nav:has(.public-link) .order-lg-2 { display: none !important; }   /* no menu to open (!important beats Bootstrap's .d-flex) */
+.app-nav:has(.public-link) .navbar-collapse { display: flex !important; flex-basis: auto; flex-grow: 0; margin-left: auto; }
+
+/* ---- Buttons ---- */
+.btn-blush {
+  --bs-btn-bg: var(--cr-blush); --bs-btn-border-color: var(--cr-blush); --bs-btn-color: #24101a;
+  --bs-btn-hover-bg: #f9cfdd; --bs-btn-hover-border-color: #f9cfdd; --bs-btn-hover-color: #24101a;
+  --bs-btn-active-bg: #eea3bf; --bs-btn-active-border-color: #eea3bf; --bs-btn-active-color: #24101a;
+  --bs-btn-disabled-bg: var(--cr-blush); --bs-btn-disabled-border-color: var(--cr-blush); --bs-btn-disabled-color: #24101a;
+  font-weight: 600;
+}
+.btn-quiet {
+  --bs-btn-color: var(--cr-ink); --bs-btn-border-color: var(--cr-line); --bs-btn-bg: transparent;
+  --bs-btn-hover-color: var(--cr-ink); --bs-btn-hover-bg: var(--cr-panel); --bs-btn-hover-border-color: var(--cr-mist);
+  --bs-btn-active-bg: var(--cr-panel); --bs-btn-active-border-color: var(--cr-mist); --bs-btn-active-color: var(--cr-ink);
+  font-weight: 500; display: inline-flex; align-items: center; gap: .5rem;
+}
+.careers :focus-visible,
+.auth-page main :focus-visible { outline: 3px solid var(--cr-blush); outline-offset: 3px; }
+
+/* ---- Form fields on the public pages (apply form, update form, sign-in, sign-up) ---- */
+.careers-page .form-control, .careers-page .form-select,
+.auth-page .form-control, .auth-page .form-select {
+  color: var(--cr-ink); background-color: var(--cr-panel); border: 1px solid var(--cr-line); border-radius: 10px;
+}
+.careers-page .form-control::placeholder, .auth-page .form-control::placeholder { color: #8f8088; }
+.careers-page .form-control:focus, .careers-page .form-select:focus,
+.auth-page .form-control:focus, .auth-page .form-select:focus {
+  border-color: var(--cr-blush); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cr-blush) 25%, transparent);
+}
+.careers-page .form-label, .auth-page .form-label { font-weight: 600; font-size: .95rem; }
+.careers-page .form-text, .auth-page .form-text { color: var(--cr-mist); }
+.careers-page .modal-content { background: var(--cr-panel); border: 1px solid var(--cr-line); }
+.careers-page .modal-header, .careers-page .modal-footer { border-color: var(--cr-line); }
+.careers-page .modal .brand-title { font-family: var(--cr-font); font-weight: 700; letter-spacing: -.02em; }
+
+/* ---- Numbered steps (how applying works; how a staff account is approved) ---- */
+.cr-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 1.05rem; }
+.cr-steps li { counter-increment: step; display: grid; grid-template-columns: 2.1rem 1fr; column-gap: .9rem; }
+.cr-steps li::before {
+  content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 2.1rem; height: 2.1rem;
+  font-size: .95rem; font-weight: 700; color: var(--cr-blush);
+  border: 1px solid color-mix(in srgb, var(--cr-blush) 55%, transparent); border-radius: 50%;
+}
+.cr-steps strong { font-weight: 600; font-size: 1rem; color: var(--cr-ink); line-height: 1.35; }
+.cr-steps span { font-size: .94rem; line-height: 1.5; color: var(--cr-mist); }

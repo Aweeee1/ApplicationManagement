@@ -72,12 +72,6 @@ h1.brand-title { font-size: 2.4rem; line-height: 1.15; } h2.brand-title { font-s
 .role-ico { width: 3.2rem; height: 3.2rem; display: grid; place-items: center; border-radius: 12px; font-size: 1.5rem; margin-bottom: .75rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 
 /* ---- Sign in / sign up ---- */
-.auth-wrap { min-height: calc(100vh - 190px); display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 520px); gap: 0; justify-content: center; align-items: stretch; padding: 1.5rem 1rem; }
-.auth-side { display: flex; flex-direction: column; justify-content: center; gap: .5rem; padding: 2.5rem; color: #f6ecef; border-radius: var(--radius) 0 0 var(--radius);
-  background: radial-gradient(ellipse at 30% 0%, color-mix(in srgb, var(--accent) 55%, #140e11) 0%, #140e11 80%); }
-.auth-side p { color: #e2d2d7; } .auth-points { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .75rem; } .auth-points i { margin-right: .5rem; }
-.auth-card { border-radius: 0 var(--radius) var(--radius) 0; border-top: 0; align-self: center; width: 100%; }
-@media (max-width: 860px) { .auth-wrap { grid-template-columns: minmax(0, 520px); } .auth-side { display: none; } .auth-card { border-radius: var(--radius); border-top: 4px solid var(--accent); } }
 .pw-field { position: relative; } .pw-field .form-control { padding-right: 6.2rem; }
 .pw-toggle { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--bs-body-color); font-weight: 700; min-height: 2.8rem; padding: 0 .8rem; border-radius: 8px; display: flex; gap: .35rem; align-items: center; }
 .pw-toggle:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -148,7 +142,6 @@ html { scroll-behavior: smooth; }
 .form-control:hover:not(:focus), .form-select:hover:not(:focus) { border-color: color-mix(in srgb, var(--accent) 55%, var(--bs-border-color)); }
 .badge { display: inline-flex; align-items: center; }
 .alert { border-width: 2px; font-size: 1.1rem; }
-.auth-card { animation: fadeUp .55s cubic-bezier(.2,.7,.2,1) both; } .auth-side { animation: fadeUp .55s .08s cubic-bezier(.2,.7,.2,1) both; }
 .table tbody tr { animation: fadeUp .4s ease both; }
 .table tbody tr:nth-child(2) { animation-delay: .04s; } .table tbody tr:nth-child(3) { animation-delay: .08s; } .table tbody tr:nth-child(4) { animation-delay: .12s; } .table tbody tr:nth-child(5) { animation-delay: .16s; } .table tbody tr:nth-child(n+6) { animation-delay: .2s; }
 .btn:disabled { cursor: progress; }
@@ -191,7 +184,6 @@ form .mb-3 { margin-bottom: calc(1.3rem * var(--sp)) !important; }
 section.container-xl.py-5 { padding-top: calc(3.5rem * var(--sp)) !important; padding-bottom: calc(3.5rem * var(--sp)) !important; }
 section.container-xl.pb-5 { padding-bottom: calc(4rem * var(--sp)) !important; }
 .app-nav { padding: .8rem 0; } .navbar-nav { gap: .3rem; }
-.auth-wrap { padding: 2.5rem 1rem; } .auth-side { padding: 3rem; } .auth-points { gap: 1.1rem; }
 .site-footer { padding: 2.75rem 1rem; }
 
 /* Customize panel */
@@ -205,59 +197,14 @@ section.container-xl.pb-5 { padding-bottom: calc(4rem * var(--sp)) !important; }
 .btn-check:focus-visible + .btn, .btn-check:focus-visible + .swatch { outline: 3px solid var(--accent); outline-offset: 3px; }
 label.swatch { display: inline-block; margin: 0; }
 
-/* ---- Careers page (always dark, pink accents) ---- */
-body.careers-page { background: #0a0708; } .careers-page .site-footer { color: #b9a9b0; }
-.careers { --pink: #f4b6cc; --ink: #f3e9ed; --mute: #c3b3ba; --line: #3d2c35; color: var(--ink); padding: 2rem 0 3rem; }
-.btn-pink { --bs-btn-bg: var(--pink); --bs-btn-border-color: var(--pink); --bs-btn-color: #1a0a10; --bs-btn-hover-bg: #fff; --bs-btn-hover-border-color: #fff; --bs-btn-hover-color: #1a0a10; --bs-btn-active-bg: #f0a0bd; --bs-btn-active-color: #1a0a10; }
-.career-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr); align-items: center; gap: 2rem; padding: 3.5rem 3.5rem; border: 1px solid rgba(244,182,204,.4); border-radius: var(--radius);
-  background: linear-gradient(115deg, #44243a 0%, #1c1018 55%, #0a0708 100%); }
-.career-hero .petal { background: color-mix(in srgb, var(--pink) 70%, #fff); }
-.hero-text { position: relative; z-index: 1; } .kicker { font-size: 1.6rem; font-weight: 300; margin: 0 0 .25rem; letter-spacing: .01em; }
-.wordmark { font-family: var(--bs-font-sans-serif); font-weight: 800; font-size: clamp(2.4rem, 6vw, 4.2rem); letter-spacing: -.01em; line-height: 1; margin: 0 0 1.25rem; color: var(--pink); }
-.wordmark small { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: .42em; font-weight: 700; color: #fff; margin-left: .1em; }
-.hero-copy { color: var(--mute); max-width: 32rem; margin-bottom: 1.25rem; } .open-count { margin: 0; color: var(--mute); } .open-count strong { color: #fff; font-size: 1.3em; }
-.hero-rose { justify-self: center; max-width: 100%; height: auto; filter: drop-shadow(0 0 36px color-mix(in srgb, var(--pink) 45%, transparent)); position: relative; z-index: 1; }
-
-.career-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; margin: 2.25rem 0 1.75rem; }
-.search-box { position: relative; flex: 1 1 22rem; max-width: 34rem; } .search-box i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--mute); }
-.search-box input { width: 100%; min-height: 3.25rem; padding: .5rem 1rem .5rem 2.8rem; font-size: 1.1rem; color: #fff; background: #151013; border: 2px solid var(--line); border-radius: var(--r-ctl); transition: border-color .2s, box-shadow .2s; }
-.search-box input::placeholder { color: #a8979f; } .search-box input:focus { outline: none; border-color: var(--pink); box-shadow: 0 0 0 .25rem rgba(244,182,204,.22); }
+/* ---- Careers page: its own stylesheet is styles/careers.css (loaded only on index.php).
+        The rules below stay here because the staff pages use these classes too. ---- */
 .chips { display: flex; flex-wrap: wrap; gap: .6rem; }
 .chip { min-height: 2.9rem; padding: .35rem 1.15rem; font-weight: 700; font-size: 1.02rem; color: #fff; background: #0a0708; border: 2px solid #fff; border-radius: 6px; transition: background .2s, color .2s, border-color .2s, transform .15s; }
 .chip:hover { border-color: var(--pink); transform: translateY(-1px); } .chip.active { background: var(--pink); border-color: var(--pink); color: #1a0a10; }
 .showing { color: var(--mute); font-size: 1rem; }
-
-.career-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem; align-items: start; }
-.job-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
-.job-card { display: block; padding: 1.5rem; color: var(--ink); text-decoration: none; background: #100c0e; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius); transition: background .2s, border-color .2s, transform .2s; }
-.job-card:hover { background: #1a1217; border-left-color: var(--pink); transform: translateX(3px); color: var(--ink); }
-.job-card.active { background: linear-gradient(135deg, #2b1722, #120d10 70%); border-color: color-mix(in srgb, var(--pink) 55%, var(--line)); border-left-color: var(--pink); }
 .eyebrow { display: block; font-size: .82rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; color: var(--pink); }
 .sep { display: inline-block; width: 1px; height: .95em; margin: 0 .7rem; background: var(--mute); vertical-align: -.1em; }
-.job-title { font-size: 1.35rem; font-weight: 700; text-transform: uppercase; margin: .4rem 0 .6rem; color: #fff; line-height: 1.25; } .job-card.active .job-title { color: var(--pink); }
-.job-meta { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; font-size: .98rem; color: var(--mute); margin-bottom: .75rem; } .job-meta i { color: var(--pink); }
-.job-sum { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; color: #ddd0d5; font-size: 1.02rem; line-height: 1.6; }
-.no-jobs { padding: 2rem; text-align: center; color: var(--mute); border: 1px dashed var(--line); border-radius: var(--radius); }
-
-.job-panel { position: sticky; top: 5.5rem; max-height: calc(100vh - 7rem); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #0f0c0e; }
-.job-panel:focus { outline: none; } .panel-back { display: none; }
-.job-detail.swap { animation: fadeUp .4s cubic-bezier(.2,.7,.2,1) both; }
-.detail-head { padding: 2.25rem 2.25rem 2rem; background: linear-gradient(180deg, #2a1621 0%, #0f0c0e 100%); }
-.detail-head h2 { font-size: clamp(1.7rem, 3vw, 2.2rem); font-weight: 700; text-transform: uppercase; color: #fff; margin: .5rem 0 1rem; line-height: 1.2; }
-.detail-meta { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; margin: 0 0 .6rem; font-weight: 700; } .detail-meta i, .detail-edu i { color: var(--pink); margin-right: .3rem; }
-.detail-edu { margin: 0; font-weight: 700; } .posted { color: var(--mute); }
-.detail-body { padding: 2rem 2.25rem 2.5rem; border-top: 1px solid var(--line); }
-.detail-body h3 { font-size: 1.15rem; font-weight: 700; color: #fff; margin: 2rem 0 .8rem; } .detail-body h3:first-child { margin-top: 0; }
-.detail-body p, .detail-body li { color: #ddd0d5; line-height: 1.7; }
-.detail-body ul { list-style: none; padding: 0; margin: 0; } .detail-body li { position: relative; padding-left: 1.6rem; margin-bottom: .65rem; }
-.detail-body li::before { content: ""; position: absolute; left: .1rem; top: .65em; width: .5rem; height: .5rem; background: var(--pink); }
-
-@media (max-width: 991.98px) {
-  .career-grid { grid-template-columns: 1fr; } .career-hero { grid-template-columns: 1fr; padding: 2.25rem 1.5rem; } .hero-rose { display: none; }
-  .job-panel { display: none; position: fixed; inset: 0; z-index: 1040; max-height: none; border: 0; border-radius: 0; background: #0a0708; padding-top: env(safe-area-inset-top, 0); }
-  .job-panel.open { display: block; animation: fadeUp .35s ease both; } .panel-back { display: inline-flex; align-items: center; gap: .4rem; margin: 1rem 1.25rem; }
-  .detail-head, .detail-body { padding-left: 1.5rem; padding-right: 1.5rem; }
-}
 
 /* ---- Round 5: admin screens match the careers page ---- */
 html[data-font="atkinson"] { --bs-font-sans-serif: 'Atkinson Hyperlegible', system-ui, 'Segoe UI', Arial, sans-serif; --bs-body-font-family: 'Atkinson Hyperlegible', system-ui, 'Segoe UI', Arial, sans-serif; }

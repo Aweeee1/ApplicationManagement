@@ -4,7 +4,7 @@
 define('IS_API', true);
 require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../connection/jobs.php';
-require_admin();
+require_perm('jobs.manage');
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_out(['ok' => false, 'message' => 'Method not allowed.'], 405);
 if (!csrf_ok()) json_out(['ok' => false, 'message' => 'Your session expired. Refresh the page and try again.'], 419);
 if (!jobs_table_exists()) json_out(['ok' => false, 'message' => 'The jobs table is missing. Run connection/jobs_upgrade.sql in SSMS first.'], 500);

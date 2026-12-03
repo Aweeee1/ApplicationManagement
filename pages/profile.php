@@ -15,8 +15,7 @@ include __DIR__ . '/../components/header.php';
 <div class="dash">
 
 <header class="hero-card slim anim-up">
-  <i class="bi bi-flower2 hero-flower" aria-hidden="true"></i>
-  <div class="hero-text"><span class="hero-date">Account</span><h1>My profile</h1><p>Add a photo so your team can recognise you. It shows in the top bar and on the Users page.</p></div>
+  <div class="hero-text"><h1>My profile</h1><p>Add a photo so your team can recognise you. It shows in the top bar and on the Users page.</p></div>
 </header>
 
 <div class="profile-grid">

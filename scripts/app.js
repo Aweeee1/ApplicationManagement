@@ -16,7 +16,6 @@
       root.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
       root.style.fontSize = p.size + '%'; root.style.setProperty('--accent', p.accent);
       const sw = panel.querySelector('input[data-pref="accent"]:checked'); if (sw) root.style.setProperty('--on-accent', sw.dataset.on);
-      ['font', 'space', 'corners', 'contrast', 'motion'].forEach(k => root.dataset[k] = p[k]);
       setTimeout(() => root.classList.remove('theme-fade'), 450);
     };
     const read = () => { const o = {}; panel.querySelectorAll('input[data-pref]:checked').forEach(i => o[i.dataset.pref] = i.value); return o; };

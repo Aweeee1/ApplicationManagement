@@ -109,15 +109,17 @@ function job_link_application(int $applicationId, string $position): void {
         db()->prepare('UPDATE dbo.apptrack_applications SET job_id = ? WHERE id = ?')->execute([$jid === false ? null : (int)$jid, $applicationId]);
     } catch (Throwable $e) {
         error_log('job_link_application: ' . $e->getMessage());
+        if (db()->inTransaction()) throw $e;   // inside a transaction: undo the whole change rather than leave the role link wrong
     }
 }
 // How many applications belong to a role (by link, or by title for records saved before the link existed).
 function job_application_count(PDO $pdo, array $job): int {
+    require_once __DIR__ . '/../services/recycle.php';
     if (jobs_linked()) {
-        $st = $pdo->prepare('SELECT COUNT(*) FROM dbo.apptrack_applications WHERE job_id = ? OR (job_id IS NULL AND position = ?)');
+        $st = $pdo->prepare('SELECT COUNT(*) FROM dbo.apptrack_applications WHERE (job_id = ? OR (job_id IS NULL AND position = ?))' . rb_and('application'));
         $st->execute([(int)$job['id'], $job['title']]);
     } else {
-        $st = $pdo->prepare('SELECT COUNT(*) FROM dbo.apptrack_applications WHERE position = ?');
+        $st = $pdo->prepare('SELECT COUNT(*) FROM dbo.apptrack_applications WHERE position = ?' . rb_and('application'));
         $st->execute([$job['title']]);
     }
     return (int)$st->fetchColumn();

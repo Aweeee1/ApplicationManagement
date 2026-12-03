@@ -15,7 +15,7 @@ function secret_hash(string $k): string { return hash('sha256', secret_normalize
 function secret_find(string $key): array {
     $n = secret_normalize($key);
     if (strlen($n) !== 16) return [null, 'invalid'];
-    $st = db()->prepare("SELECT *, CASE WHEN secret_expires_at > GETDATE() THEN 1 ELSE 0 END AS key_valid, FORMAT(secret_expires_at, 'MMMM d, yyyy, h:mm tt', 'en-US') AS key_expires FROM dbo.apptrack_applications WHERE secret_hash = ?");
+    $st = db()->prepare("SELECT *, CASE WHEN secret_expires_at > GETDATE() THEN 1 ELSE 0 END AS key_valid, FORMAT(secret_expires_at, 'MMMM d, yyyy, h:mm tt', 'en-US') AS key_expires FROM dbo.apptrack_applications WHERE secret_hash = ?" . rb_and('application'));
     $st->execute([hash('sha256', $n)]);
     $a = $st->fetch();
     if (!$a) return [null, 'invalid'];

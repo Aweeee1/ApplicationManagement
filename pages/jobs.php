@@ -1,8 +1,8 @@
 <?php
-// Jobs page (administrators only): the roles shown on the public careers page.
+// Jobs page (HR Manager and above): the roles shown on the public careers page.
 // The page renders HTML; every change is handled by api/jobs.php.
 require __DIR__ . '/../auth/session.php';
-require_admin();
+require_perm('jobs.manage');
 require_once __DIR__ . '/../connection/jobs.php';
 
 $pdo = db();
@@ -62,8 +62,8 @@ if ($ready) {
 
     // Applicants per role: by the saved link, plus older records that only have the title.
     $appCount = $linked
-        ? '(SELECT COUNT(*) FROM dbo.apptrack_applications a WHERE a.job_id = j.id OR (a.job_id IS NULL AND a.position = j.title))'
-        : '(SELECT COUNT(*) FROM dbo.apptrack_applications a WHERE a.position = j.title)';
+        ? '(SELECT COUNT(*) FROM dbo.apptrack_applications a WHERE (a.job_id = j.id OR (a.job_id IS NULL AND a.position = j.title))' . rb_and('application', 'a') . ')'
+        : '(SELECT COUNT(*) FROM dbo.apptrack_applications a WHERE a.position = j.title' . rb_and('application', 'a') . ')';
 
     $delCol = $soft ? 'j.deleted_at' : 'NULL';
     $st = $pdo->prepare("SELECT j.id, j.slug, j.title, j.department, j.employment_type, j.location, j.shift, j.education, j.summary, j.about,
@@ -124,9 +124,7 @@ $api = url('api/jobs.php');
 <div class="dash">
 
   <header class="hero-card slim anim-up">
-    <i class="bi bi-flower2 hero-flower" aria-hidden="true"></i>
     <div class="hero-text">
-      <span class="hero-date">Recruitment</span>
       <h1>Jobs</h1>
       <p>Manage the roles shown on your public careers page. Open a role to publish it, close it to take it down.</p>
     </div>
@@ -236,15 +234,7 @@ $api = url('api/jobs.php');
         </tbody>
       </table>
     </div>
-    <?php if ($totalPages > 1): ?>
-      <nav class="d-flex justify-content-between align-items-center p-3" aria-label="Role pages">
-        <span class="small text-body-secondary">Page <?= $currentPage ?> of <?= $totalPages ?></span>
-        <div class="btn-group">
-          <a class="btn btn-sm btn-outline-secondary <?= $currentPage <= 1 ? 'disabled' : '' ?>" href="<?= e($pageUrl(max(1, $currentPage - 1))) ?>">Previous</a>
-          <a class="btn btn-sm btn-outline-secondary <?= $currentPage >= $totalPages ? 'disabled' : '' ?>" href="<?= e($pageUrl(min($totalPages, $currentPage + 1))) ?>">Next</a>
-        </div>
-      </nav>
-    <?php endif; ?>
+    <?php if ($totalPages > 1) { require_once __DIR__ . '/../components/pager.php'; page_box($currentPage, $totalPages, url('pages/jobs.php'), ['q' => $q, 'status' => $status], 'Role pages', 'Showing ' . ($offset + 1) . '–' . min($total, $offset + $perPage) . ' of ' . $total); } ?>
   </section>
 
 <?php endif; ?>
@@ -266,18 +256,18 @@ $api = url('api/jobs.php');
         <div class="row g-3">
           <div class="col-md-8"><label class="form-label" for="job-title">Role title <span class="req">*</span></label><input class="form-control" id="job-title" name="title" required maxlength="120"></div>
           <div class="col-md-4"><?php job_dropdown('department', 'Department', $deptChoices, 'Choose a department', 80, 'Type the department'); ?></div>
-          <div class="col-md-4"><label class="form-label" for="job-employment_type">Job type</label><select class="form-select" id="job-employment_type" name="employment_type"><?php foreach (JOB_TYPES as $t): ?><option><?= e($t) ?></option><?php endforeach; ?></select></div>
-          <div class="col-md-4"><label class="form-label" for="job-status">Status</label><select class="form-select" id="job-status" name="status"><option value="draft" selected>Draft (not public)</option><option value="open">Open (on the careers page)</option><option value="closed">Closed</option></select></div>
-          <div class="col-md-4"><label class="form-label" for="job-closes_at">Closing date</label>
+          <div class="col-md-6"><label class="form-label" for="job-employment_type">Job type</label><select class="form-select" id="job-employment_type" name="employment_type"><?php foreach (JOB_TYPES as $t): ?><option><?= e($t) ?></option><?php endforeach; ?></select></div>
+          <div class="col-md-6"><label class="form-label" for="job-status">Status</label><select class="form-select" id="job-status" name="status"><option value="draft" selected>Draft (not public)</option><option value="open">Open (on the careers page)</option><option value="closed">Closed</option></select></div>
+          <div class="col-md-6"><?php job_dropdown('location', 'Location', $locChoices, 'No location', 120, 'Type the location'); ?></div>
+          <div class="col-md-6"><?php job_dropdown('shift', 'Shift', $shiftChoices, 'No shift', 40, 'Type the shift'); ?></div>
+          <div class="col-md-6"><?php job_dropdown('education', 'Education', $eduChoices, 'No requirement shown', 200, 'Type the education requirement'); ?></div>
+          <div class="col-md-6"><label class="form-label" for="job-closes_at">Closing date</label>
             <div class="input-group">
               <input class="form-control" type="date" id="job-closes_at" name="closes_at">
               <button type="button" class="btn btn-outline-secondary" data-pick-date="job-closes_at" title="Pick from the calendar" aria-label="Pick the closing date from a calendar"><i class="bi bi-calendar3"></i></button>
               <button type="button" class="btn btn-outline-secondary" data-clear-date="job-closes_at" title="Clear the date" aria-label="Clear the closing date"><i class="bi bi-x-lg"></i></button>
             </div>
             <div class="form-text">Optional. After this day the role comes down by itself.</div></div>
-          <div class="col-md-6"><?php job_dropdown('location', 'Location', $locChoices, 'No location', 120, 'Type the location'); ?></div>
-          <div class="col-md-6"><?php job_dropdown('shift', 'Shift', $shiftChoices, 'No shift', 40, 'Type the shift'); ?></div>
-          <div class="col-12"><?php job_dropdown('education', 'Education', $eduChoices, 'No requirement shown', 200, 'Type the education requirement'); ?></div>
           <div class="col-12"><label class="form-label" for="job-summary">Summary</label><textarea class="form-control" id="job-summary" name="summary" rows="2" maxlength="1000"></textarea><div class="form-text">The short text on the role card. Required before a role can be opened.</div></div>
           <div class="col-12"><label class="form-label" for="job-about">About the role</label><textarea class="form-control" id="job-about" name="about" rows="4" maxlength="8000"></textarea></div>
           <div class="col-md-6"><label class="form-label" for="job-responsibilities">Responsibilities</label><textarea class="form-control" id="job-responsibilities" name="responsibilities" rows="6"></textarea><div class="form-text">One item per line.</div></div>

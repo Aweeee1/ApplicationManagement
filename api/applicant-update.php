@@ -14,6 +14,7 @@ require __DIR__ . '/../auth/session.php';
 require_once __DIR__ . '/../services/applications.php';
 require_once __DIR__ . '/../services/secret.php';
 require_once __DIR__ . '/../services/notifications.php';
+require_once __DIR__ . '/../services/documents.php';
 require_once __DIR__ . '/../connection/jobs.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -133,38 +134,51 @@ if (!$changed) {
 
 $pdo = db();
 
+// The new details and the role link are saved together, or not at all.
 try {
 
-    $pdo->prepare("
-        UPDATE dbo.apptrack_applications
+    db_tx(function (PDO $pdo) use ($f, $cvFile, $cvName, $app, $newCv) {
 
-        SET
-            applicant_name = ?,
-            last_name = ?,
-            first_name = ?,
-            middle_initial = ?,
-            email = ?,
-            phone = ?,
-            position = ?,
-            notes = ?,
-            cv_file = ?,
-            cv_name = ?,
-            self_updated_at = GETDATE()
+        $pdo->prepare("
+            UPDATE dbo.apptrack_applications
 
-        WHERE id = ?
-    ")->execute([
-        $f['applicant_name'],
-        $f['last_name'],
-        $f['first_name'],
-        $f['middle_initial'],
-        $f['email'],
-        $f['phone'],
-        $f['position'],
-        $f['notes'],
-        $cvFile,
-        $cvName,
-        $app['id']
-    ]);
+            SET
+                applicant_name = ?,
+                last_name = ?,
+                first_name = ?,
+                middle_initial = ?,
+                email = ?,
+                phone = ?,
+                position = ?,
+                notes = ?,
+                cv_file = ?,
+                cv_name = ?,
+                self_updated_at = GETDATE()
+
+            WHERE id = ?
+        ")->execute([
+            $f['applicant_name'],
+            $f['last_name'],
+            $f['first_name'],
+            $f['middle_initial'],
+            $f['email'],
+            $f['phone'],
+            $f['position'],
+            $f['notes'],
+            $cvFile,
+            $cvName,
+            $app['id']
+        ]);
+
+        // Keep the role link in step if the applicant chose a different role.
+        job_link_application((int)$app['id'], $f['position']);
+
+        // A new CV becomes the current one; the replaced CV stays listed for staff as an older version.
+        if ($newCv) {
+            doc_record($pdo, (int)$app['id'], 'cv', $cvFile, (string)$cvName, 'applicant',
+                ['stored' => $app['cv_file'] ?? null, 'orig' => $app['cv_name'] ?? null, 'by' => ($app['source'] ?? '') === 'public' ? 'applicant' : 'staff']);
+        }
+    });
 
 } catch (Throwable $e) {
 
@@ -172,16 +186,21 @@ try {
         @unlink(cv_path($cvFile));
     }
 
+    // The new email and role would match another application of theirs that is still open.
+    if (is_unique_violation($e)) {
+        json_out([
+            'ok' => false,
+            'message' => 'You already have an application for ' . $f['position'] . ' with this email address that is still being looked at. Choose a different role, or keep your current details.'
+        ], 409);
+    }
+
     throw $e;
 
 }
 
-// Keep the role link in step if the applicant chose a different role.
-job_link_application((int)$app['id'], $f['position']);
-
-// Delete replaced CV.
-if ($newCv && !empty($app['cv_file'])) {
-    @unlink(cv_path($app['cv_file']));
+// The replaced CV is kept as an older version when the documents table exists (deleted otherwise, as before).
+if ($newCv) {
+    doc_after_cv_replaced($app['cv_file'] ?? null);
 }
 
 // Audit log.
