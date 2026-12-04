@@ -32,7 +32,9 @@ Every script is safe to run again. On an existing database, run only the ones no
 | 12 | `archive_update.sql` | Safety lock: rows can only be archived, never erased |
 | 13 | `secret_keys_update.sql` | Stored (encrypted) applicant secret keys |
 | 14 | `withdraw_update.sql` | Applicants can withdraw |
+| 14b | `email_log_update.sql` | Email history (only needed if the database was not built from `schema_mssql.sql`) |
 | 15 | `reports_update.sql` | Faster reports; shows a checklist of what is installed |
+| – | `structure_check.sql` | Read-only check: lists anything missing and the script that adds it |
 | – | `drop_unused_tables.sql` | Optional: removes three tables the system never used (see *Unused tables*) |
 
 ### Private settings (`connection/secrets.php`)
