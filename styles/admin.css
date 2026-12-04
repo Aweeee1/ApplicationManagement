@@ -890,3 +890,9 @@ body.admin-page { --c-withdrawn: #78716c; }
 .admin-page .badge.bs-withdrawn { --b: var(--c-withdrawn); }
 .dp-step.withdrawn .dp-dot { background: var(--c-withdrawn); border-color: var(--c-withdrawn); color: #fff; box-shadow: none; }
 .dp-step.withdrawn { color: var(--d-text); }
+
+/* Where an application came from: Web (careers page) or Walk-in (entered by a staff member) */
+.admin-page .badge.src-badge { font-weight: 600; }
+.admin-page .badge.src-web { --b: var(--d-mute); }
+.admin-page .badge.src-walkin { --b: #0f766e; }
+[data-bs-theme="dark"] .admin-page .badge.src-walkin { --b: #2dd4bf; }

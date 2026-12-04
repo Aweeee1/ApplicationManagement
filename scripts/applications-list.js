@@ -189,9 +189,9 @@
       const x = p.toString();
       return location.pathname + (x ? '?' + x : '');
     };
-    const run = async () => {
-      const url = urlFor();
-      if (url === lastUrl) return;
+    // Fetches a list address and swaps the results in. how: 'replace' (filters), 'push' (page links, so Back works)
+    // or 'none' (Back/Forward, the address is already right).
+    const load = async (url, how, toTop) => {
       lastUrl = url;
       if (ctrl) ctrl.abort();
       ctrl = new AbortController();
@@ -203,15 +203,18 @@
         const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
         const newBody = doc.querySelector('table.dtable tbody');
         if (!newBody) { location.href = url; return; }   // something unexpected came back: just load the page normally
+        newBody.classList.add('no-anim');   // rows appear in place, without the fade-in
         tbody.replaceWith(newBody);
         ['#pagerWrap', '#resultCount', '.hero-actions', 'nav.chips', '.quick-views', '.af-more'].forEach(sel => swap(doc, sel));
         const oldPills = form.querySelector('.af-pills'), newPills = doc.querySelector('.af-pills');
         if (oldPills) oldPills.remove();
         if (newPills) form.append(newPills);
-        history.replaceState(null, '', url);
+        if (how === 'push') history.pushState({ list: true }, '', url);
+        else if (how === 'replace') history.replaceState({ list: true }, '', url);
         boxes().forEach(b => { b.checked = false; });
         refresh();
         tbody = newBody;
+        if (toTop && table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: 'start' });
       } catch (e) {
         if (e.name !== 'AbortError') location.href = url;
       } finally {
@@ -219,6 +222,23 @@
         table.removeAttribute('aria-busy');
       }
     };
+    const run = () => { const url = urlFor(); if (url !== lastUrl) load(url, 'replace'); };
+
+    // Page links (Previous / Next / Go) swap the list too, instead of reloading the whole screen.
+    document.addEventListener('click', ev => {
+      const a = ev.target.closest('#pagerWrap a[href]');
+      if (!a || a.classList.contains('disabled') || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      load(new URL(a.href, location.href).pathname + new URL(a.href, location.href).search, 'push', true);
+    });
+    document.addEventListener('submit', ev => {
+      const f = ev.target.closest('#pagerWrap form');
+      if (!f) return;
+      ev.preventDefault();
+      const p = new URLSearchParams(new FormData(f));
+      load(location.pathname + '?' + p.toString(), 'push', true);
+    });
+    addEventListener('popstate', () => load(location.pathname + location.search, 'none'));
     lastUrl = urlFor();
     q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 400); });
     q.addEventListener('search', () => { clearTimeout(timer); run(); });   // the little x in the search box

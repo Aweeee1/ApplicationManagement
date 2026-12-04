@@ -80,6 +80,11 @@ if ($user) {
     if (can('users.manage')) $nav['pages/users.php'] = ['Users', 'people'];
     if (can('audit.view'))   $nav['pages/audit-logs.php'] = ['Audit logs', 'clipboard-data'];
 }
+
+// Staff looking at the public careers page see it as applicants do: no staff menu, just a way back to the dashboard
+// (and their bell and account menu). The full staff menu did not fit the careers page's narrower layout.
+$staffOnPublic = $user && ($bodyClass ?? '') === 'careers-page';
+if ($staffOnPublic) $nav = [];
 ?>
 
 <!DOCTYPE html>
@@ -162,6 +167,9 @@ font-size:<?= e($prefs['size']) ?>%"
 
     d.classList.add('js');
 
+    // After the first page of a visit, skip the slide-in animations so changing pages does not look like a full refresh.
+    try { if (sessionStorage.getItem('apptrack.seen')) d.classList.add('seen'); sessionStorage.setItem('apptrack.seen', '1'); } catch (e) {}
+
 })();
 </script>
 
@@ -187,7 +195,7 @@ font-size:<?= e($prefs['size']) ?>%"
 
         <a
             class="navbar-brand brand-title d-flex align-items-center gap-2"
-            href="<?= $user ? url('pages/dashboard.php') : url('index.php') ?>">
+            href="<?= $user && !$staffOnPublic ? url('pages/dashboard.php') : url('index.php') ?>">
 
             <img
                 src="<?= url('assets/img/logo.jpg') ?>"
@@ -204,11 +212,18 @@ font-size:<?= e($prefs['size']) ?>%"
 
             <?php if ($user): ?>
 
+                <?php if ($staffOnPublic): ?>
+                <a class="public-link" href="<?= url('pages/dashboard.php') ?>">
+                    <i class="bi bi-speedometer2" aria-hidden="true"></i>
+                    Back to dashboard
+                </a>
+                <?php else: ?>
                 <!-- Clock: today's date and the time, updated every second by scripts/app.js (computer's own time) -->
                 <time class="nav-clock" id="navClock" datetime="<?= date('c') ?>">
                     <span class="nav-clock-time"><?= date('g:i:s A') ?></span>
                     <span class="nav-clock-date"><?= date('D, j M Y') ?></span>
                 </time>
+                <?php endif; ?>
 
                 <?php if ($user): // the bell is shown to everyone signed in ?>
 

@@ -510,3 +510,22 @@ input.flatpickr-input.form-control[readonly] { cursor: pointer; background-color
 .nav-clock-date { font-size: .75rem; color: var(--bs-secondary-color); }
 @media (max-width: 767.98px) { .nav-clock-date { display: none; } .nav-clock-time { font-size: .85rem; } }
 @media (max-width: 399.98px) { .nav-clock { display: none; } }   /* very narrow phones: keep the bar uncluttered */
+
+/* ---------- Smooth page changes ----------
+   Moving between pages no longer blanks the screen: the browser keeps the current page on screen until the next
+   one is ready, then cross-fades (Chrome and Edge; other browsers simply load as before). The top bar stays put. */
+@view-transition { navigation: auto; }
+.app-nav { view-transition-name: app-nav; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .15s; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+html[data-motion="1"]::view-transition-group(*), html[data-motion="1"]::view-transition-old(*), html[data-motion="1"]::view-transition-new(*) { animation: none !important; }
+/* The cards and rows slide in only on the first page of a visit, not on every page change. */
+html.seen .anim-up, html.seen .table tbody tr, .no-anim tr { animation: none !important; }
+
+/* Menu labels never break onto two lines ("Audit logs"); on mid-size screens the items sit a little closer. */
+.app-nav .nav-link, .nav-clock, .nav-account { white-space: nowrap; }
+@media (min-width: 992px) and (max-width: 1399.98px) {
+  .app-nav .navbar-brand { margin-right: .75rem; }
+  .app-nav .nav-link { padding: .5rem .6rem; gap: .35rem; }
+  .app-nav .nav-link::after { left: .6rem; right: .6rem; }
+}

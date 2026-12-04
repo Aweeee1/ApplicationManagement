@@ -99,7 +99,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     fputcsv($out, ['ID', 'Applicant', 'Email', 'Phone', 'Position', 'Status', 'Source', 'Interview (date and time)', 'Notes', 'Added'], ',', '"', '\\');
     $n = 0;
     foreach ($ex as $r0) {
-        fputcsv($out, array_map($cell, [$r0['id'], $r0['applicant_name'], $r0['email'], $r0['phone'], $r0['position'], $r0['status'], $r0['source'] === 'public' ? 'Public page' : 'Added by staff',
+        fputcsv($out, array_map($cell, [$r0['id'], $r0['applicant_name'], $r0['email'], $r0['phone'], $r0['position'], $r0['status'], $r0['source'] === 'public' ? 'Public page' : 'Walk-in (added by staff)',
             $r0['interview_at'] ? str_replace('T', ' ', $r0['interview_at']) : '', $r0['notes'], substr((string)$r0['created_at'], 0, 16)]), ',', '"', '\\');
         $n++;
     }
@@ -121,11 +121,12 @@ $dupMap = dup_counts(array_map(fn($r0) => (int)$r0['id'], $rows));
 $creatorIds = array_values(array_unique(array_filter(array_map(fn($r0) => (int)$r0['created_by'], $rows))));
 $creators = [];
 if ($creatorIds) {
-    $cs = db()->query('SELECT id, name FROM dbo.apptrack_users WHERE id IN (' . implode(',', $creatorIds) . ')');
-    foreach ($cs as $c0) $creators[(int)$c0['id']] = $c0['name'];
+    $cs = db()->query('SELECT id, name, role FROM dbo.apptrack_users WHERE id IN (' . implode(',', $creatorIds) . ')');
+    foreach ($cs as $c0) $creators[(int)$c0['id']] = ['name' => $c0['name'], 'role' => role_label($c0['role'])];
 }
 foreach ($rows as $i0 => $r0) {
-    $rows[$i0]['created_by_name'] = $creators[(int)$r0['created_by']] ?? null;
+    $rows[$i0]['created_by_name'] = $creators[(int)$r0['created_by']]['name'] ?? null;
+    $rows[$i0]['created_by_role'] = $creators[(int)$r0['created_by']]['role'] ?? null;
     if ($ownerOn) { $rows[$i0]['assigned_to'] = $r0['assigned_to'] !== null ? (int)$r0['assigned_to'] : ''; $rows[$i0]['owner_name'] = owner_name($r0['assigned_to'] !== null ? (int)$r0['assigned_to'] : null); }
 }
 $myCount = 0;
@@ -206,7 +207,7 @@ $api = url('api/applications.php');
   <div class="collapse<?= $moreCount ? ' show' : '' ?>" id="moreFilters">
     <div class="af-more-grid">
       <div><label class="form-label" for="f-position">Role</label><select class="form-select" id="f-position" name="position"><option value="">All roles</option><?php foreach ($posList as $p0): ?><option value="<?= e($p0) ?>" <?= $position === $p0 ? 'selected' : '' ?>><?= e($p0) ?></option><?php endforeach; ?></select></div>
-      <div><label class="form-label" for="f-source">Came from</label><select class="form-select" id="f-source" name="source"><option value="">Anywhere</option><option value="public" <?= $source === 'public' ? 'selected' : '' ?>>Careers page</option><option value="staff" <?= $source === 'staff' ? 'selected' : '' ?>>Added by staff</option></select></div>
+      <div><label class="form-label" for="f-source">Came from</label><select class="form-select" id="f-source" name="source"><option value="">Anywhere</option><option value="public" <?= $source === 'public' ? 'selected' : '' ?>>Careers page</option><option value="staff" <?= $source === 'staff' ? 'selected' : '' ?>>Walk-in (added by staff)</option></select></div>
       <?php if ($ownerOn): ?>
       <div><label class="form-label" for="f-owner">Owner</label><select class="form-select" id="f-owner" name="owner" <?= $owner === 'me' ? 'disabled title="Showing your applications. Turn off My applications to choose someone else."' : '' ?>><option value="">Anyone</option><option value="none" <?= $owner === 'none' ? 'selected' : '' ?>>Nobody yet</option><?php foreach ($owners as $oid => $on0): ?><option value="<?= $oid ?>" <?= $owner === (string)$oid ? 'selected' : '' ?>><?= e($on0) ?><?= $oid === $myId ? ' (you)' : '' ?></option><?php endforeach; ?></select></div>
       <?php endif; ?>
@@ -234,7 +235,7 @@ $api = url('api/applications.php');
     $pills = [];
     if ($q !== '') $pills[] = ['Search: "' . $q . '"', ['q' => null]];
     if ($position !== '') $pills[] = ['Role: ' . $position, ['position' => null]];
-    if ($source) $pills[] = [$source === 'public' ? 'From the careers page' : 'Added by staff', ['source' => null]];
+    if ($source) $pills[] = [$source === 'public' ? 'From the careers page' : 'Walk-in (added by staff)', ['source' => null]];
     if ($owner === 'none') $pills[] = ['No owner yet', ['owner' => null]];
     elseif ($owner !== '' && $owner !== 'me') $pills[] = ['Owner: ' . ($owners[(int)$owner] ?? ''), ['owner' => null]];
     if ($from || $to) $pills[] = ['Applied ' . ($from && $to ? date('M j, Y', strtotime($from)) . ' to ' . date('M j, Y', strtotime($to)) : ($from ? 'since ' . date('M j, Y', strtotime($from)) : 'up to ' . date('M j, Y', strtotime($to)))), ['from' => null, 'to' => null]];
@@ -269,7 +270,7 @@ $api = url('api/applications.php');
   <?php foreach ($rows as $r): ?>
     <tr id="row-<?= $r['id'] ?>" data-detail="1">
       <td class="sel-cell"><input class="form-check-input row-sel" type="checkbox" value="<?= (int)$r['id'] ?>" aria-label="Select <?= e($r['applicant_name']) ?>"></td>
-      <td><div class="cell-who"><span class="av st-<?= status_slug($r['status']) ?>"><?= e(strtoupper(mb_substr(trim($r['applicant_name']) ?: '?', 0, 1))) ?></span><div class="min-w-0"><button type="button" class="name name-link" data-bs-toggle="modal" data-bs-target="#detailModal" title="View all details" aria-label="View details for <?= e($r['applicant_name']) ?>"><?= e($r['applicant_name']) ?></button><?= $r['source'] === 'public' ? ' <span class="badge text-bg-light">Web</span>' : '' ?><?php if (!empty($dupMap[(int)$r['id']])): ?> <a class="badge text-bg-warning text-decoration-none" href="<?= e($link(['q' => $r['email'], 'status' => null, 'source' => null, 'position' => $r['position'], 'iv' => null, 'dup' => null, 'page' => null])) ?>" title="<?= (int)$dupMap[(int)$r['id']] ?> other application<?= $dupMap[(int)$r['id']] === 1 ? '' : 's' ?> for this position with the same email or phone. Click to see them."><i class="bi bi-people-fill me-1" aria-hidden="true"></i>Possible duplicate</a><?php endif; ?><?= !empty($r['self_updated_at']) ? ' <span class="badge text-bg-info" title="The applicant updated their own details on ' . e($r['self_updated_at']) . '"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edited by applicant</span>' : '' ?><small class="d-md-none"><?= e($r['position']) ?></small></div></div></td>
+      <td><div class="cell-who"><span class="av st-<?= status_slug($r['status']) ?>"><?= e(strtoupper(mb_substr(trim($r['applicant_name']) ?: '?', 0, 1))) ?></span><div class="min-w-0"><button type="button" class="name name-link" data-bs-toggle="modal" data-bs-target="#detailModal" title="View all details" aria-label="View details for <?= e($r['applicant_name']) ?>"><?= e($r['applicant_name']) ?></button><?php if ($r['source'] === 'public'): ?> <span class="badge src-badge src-web" title="Applied online on the careers page"><i class="bi bi-globe2 me-1" aria-hidden="true"></i>Web</span><?php else: $wkBy = $r['created_by_name'] ? $r['created_by_name'] . ($r['created_by_role'] ? ' (' . $r['created_by_role'] . ')' : '') : ''; ?> <span class="badge src-badge src-walkin" title="Walk-in applicant, entered by <?= e($wkBy ?: 'a staff member') ?>"><i class="bi bi-person-walking me-1" aria-hidden="true"></i>Walk-in<?= $r['created_by_role'] ? ' · ' . e($r['created_by_role']) : '' ?></span><span class="visually-hidden">, entered by <?= e($wkBy ?: 'a staff member') ?></span><?php endif; ?><?php if (!empty($dupMap[(int)$r['id']])): ?> <a class="badge text-bg-warning text-decoration-none" href="<?= e($link(['q' => $r['email'], 'status' => null, 'source' => null, 'position' => $r['position'], 'iv' => null, 'dup' => null, 'page' => null])) ?>" title="<?= (int)$dupMap[(int)$r['id']] ?> other application<?= $dupMap[(int)$r['id']] === 1 ? '' : 's' ?> for this position with the same email or phone. Click to see them."><i class="bi bi-people-fill me-1" aria-hidden="true"></i>Possible duplicate</a><?php endif; ?><?= !empty($r['self_updated_at']) ? ' <span class="badge text-bg-info" title="The applicant updated their own details on ' . e($r['self_updated_at']) . '"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edited by applicant</span>' : '' ?><small class="d-md-none"><?= e($r['position']) ?></small></div></div></td>
       <td class="d-none d-md-table-cell"><?= e($r['position']) ?><?php if ($ownerOn): ?><small class="owner-line<?= !empty($r['assigned_to']) && (int)$r['assigned_to'] === $myId ? ' is-me' : '' ?>"><i class="bi bi-person" aria-hidden="true"></i> <?= !empty($r['assigned_to']) ? ((int)$r['assigned_to'] === $myId ? 'You' : e($r['owner_name'])) : '<span class="text-body-secondary">No owner</span>' ?></small><?php endif; ?></td>
       <td class="d-none d-lg-table-cell"><?= e($r['email']) ?><small><?= e($r['phone']) ?></small></td>
       <td><?= badge($r['status']) ?><?php if (!empty($r['interview_at'])): ?><small class="iv-when" title="Interview date and time"><i class="bi bi-calendar-event" aria-hidden="true"></i> <?= e(date('M j, g:i A', strtotime($r['interview_at']))) ?></small><?php endif; ?></td>

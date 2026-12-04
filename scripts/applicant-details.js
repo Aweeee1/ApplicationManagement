@@ -375,7 +375,7 @@
     // Badges and progress
     const badges = $('dBadges');
     badges.replaceChildren(badge(sc, si, a.status || ''));
-    badges.append(a.source === 'public' ? badge('light', 'globe2', 'Applied on the careers page') : badge('light', 'person-plus', 'Added by staff'));
+    badges.append(a.source === 'public' ? badge('light', 'globe2', 'Applied on the careers page') : badge('light', 'person-walking', 'Walk-in' + (a.created_by_name ? ', entered by ' + a.created_by_name + (a.created_by_role ? ' (' + a.created_by_role + ')' : '') : '')));
     if (a.self_updated_at) badges.append(badge('info', 'pencil-square', 'Edited by applicant'));
     steps(a.status);
 
@@ -407,7 +407,7 @@
     grid.append(card('Application', 'briefcase', [
       ['Position', a.position],
       ['Applicant no.', '#' + a.id],
-      ['Source', a.source === 'public' ? 'Public careers page' : 'Added by staff' + (a.created_by_name ? ' (' + a.created_by_name + ')' : '')],
+      ['Source', a.source === 'public' ? 'Public careers page' : 'Walk-in, entered by ' + (a.created_by_name ? a.created_by_name + (a.created_by_role ? ' (' + a.created_by_role + ')' : '') : 'a staff member')],
       ...('owner_name' in a ? [['Owner', a.owner_name || 'Nobody yet']] : []),
       ...(secretApi ? [['Secret key', secretBox(a)]] : [])
     ]));
