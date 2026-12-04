@@ -433,7 +433,7 @@
       ['Position', a.position],
       ['Applicant no.', '#' + a.id],
       ['Source', a.source === 'public' ? 'Public careers page' : 'Walk-in, entered by ' + (a.created_by_name ? a.created_by_name + (a.created_by_role ? ' (' + a.created_by_role + ')' : '') : 'a staff member')],
-      ...('owner_name' in a ? [['Owner', a.owner_name || 'Nobody yet']] : []),
+      ...('owner_name' in a ? [['In charge', a.owner_name || 'Nobody yet']] : []),
       ...(secretApi ? [['Secret key', secretBox(a)]] : [])
     ]));
 

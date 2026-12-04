@@ -69,8 +69,8 @@ ob_start(); ?>
 <ul>
   <li><strong>Search</strong> as you type: name, email, phone number (dashes do not matter), role, notes, or <code>#42</code> for application number 42.</li>
   <li><strong>Status chips</strong> (Pending, Reviewed, …) show one stage at a time, with how many are in each.</li>
-  <li><strong>More filters</strong>: role, where it came from (careers page or added by staff), owner, the dates it was received, and rows per page. Each active filter shows as a pill; press its <i class="bi bi-x" aria-hidden="true"></i> to remove it, or <em>Clear all filters</em>.</li>
-  <li><strong>Quick views</strong>: <em>My applications</em> (the ones you own), <em>Interviews in the next 7 days</em>, <em>Interviews with no result yet</em> (the time has passed but nobody recorded how it went), and <em>Possible duplicates</em> (same email or phone for the same role).</li>
+  <li><strong>More filters</strong>: role, where it came from (careers page or added by staff), who is in charge, the dates it was received, and rows per page. Each active filter shows as a pill; press its <i class="bi bi-x" aria-hidden="true"></i> to remove it, or <em>Clear all filters</em>.</li>
+  <li><strong>Quick views</strong>: <em>My applications</em> (the ones you are in charge of), <em>Interviews in the next 7 days</em>, <em>Interviews with no result yet</em> (the time has passed but nobody recorded how it went), and <em>Possible duplicates</em> (same email or phone for the same role).</li>
   <li><strong>Previous / Next / Go</strong> under the list change page without reloading the screen. While the list refreshes, its rows show as grey bars for a moment.</li>
   <li><strong>Saved views</strong> remember a set of filters on this browser, so you can open them again in one click.</li>
 </ul>
@@ -78,7 +78,7 @@ ob_start(); ?>
 <ol>
   <li>Press <strong>New application</strong>.</li>
   <li>Fill in the name (last, first, middle initial), email, mobile number (11 digits starting with 09), position and status, and attach the CV (PDF or Word, up to <?= (int)MAX_CV_MB ?> MB).</li>
-  <li>Choose the <strong>Owner</strong>: the recruiter who will follow it up (you, by default).</li>
+  <li>Choose who is <strong>In charge</strong>: the recruiter who will follow it up (you, by default).</li>
   <li>Press <strong>Save application</strong>. If the same person already applied for the same role, you are warned before saving.</li>
 </ol>
 <h3>Changing a status from the list</h3>
@@ -148,10 +148,10 @@ ob_start(); ?>
 <?php $sInterviews = ob_get_clean();
 
 ob_start(); ?>
-<p>Each application can have an <strong>owner</strong>: the recruiter who follows it up.</p>
+<p>Each application can have a person <strong>in charge</strong>: the recruiter who follows it up.</p>
 <ul>
-  <li>Set it in the Edit window (<em>Owner</em>), with <em>Assign to me</em> in a row's menu, or for many at once with <em>Assign to…</em> in the bar that appears when rows are ticked.</li>
-  <li>The new owner gets a notification (unless they assigned it to themselves).</li>
+  <li>Set it in the Edit window (<em>In charge</em>), with <em>Assign to me</em> in a row's menu, or for many at once with <em>Assign to…</em> in the bar that appears when rows are ticked.</li>
+  <li>The person newly put in charge gets a notification (unless they assigned it to themselves).</li>
   <li><strong>My applications</strong> on the Applications page shows only yours.</li>
 </ul>
 <h3>Notifications</h3>
@@ -203,7 +203,7 @@ ob_start(); ?>
 
 ob_start(); ?>
 <h3>Needs your attention (Dashboard)</h3>
-<p>Shows only what is waiting on someone, each with a link to the matching list: applications still Pending after more than 3 days, interviews that have passed with no result recorded, and open applications with no owner. When nothing is waiting, it says so.</p>
+<p>Shows only what is waiting on someone, each with a link to the matching list: applications still Pending after more than 3 days, interviews that have passed with no result recorded, and open applications with no one in charge. When nothing is waiting, it says so.</p>
 <h3>Analytics</h3>
 <p>Hiring figures for a period you choose (last 30 days, 90 days, 12 months or all time): applications received, how many were accepted, how long hiring and the first review took, applications per week, where they came from, and how far applications get through the stages.</p>
 <h3>Audit logs</h3>
@@ -236,7 +236,7 @@ $sections = [
     ['status',     'Statuses and the hiring steps','diagram-3',         null,                   $sStatus],
     ['details',    'Applicant details',            'person-vcard',      null,                   $sDetails],
     ['interviews', 'Interviews and the Calendar',  'calendar-event',    null,                   $sInterviews],
-    ['owners',     'Owners and notifications',     'bell',              null,                   $sOwners],
+    ['owners',     'Person in charge and notifications',     'bell',              null,                   $sOwners],
     ['careers',    'Applicants and secret keys',   'globe2',            null,                   $sCareers],
     ['jobs',       'Job openings',                 'briefcase',         'jobs.manage',          $sJobs],
     ['users',      'User accounts',                'people',            'users.manage',         $sUsers],

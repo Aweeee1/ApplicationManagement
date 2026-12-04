@@ -67,7 +67,7 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
     $in = implode(',', array_fill(0, count($ids), '?'));
 
     if ($action === 'bulk_assign') {
-        if (!owner_ready()) json_out(['ok' => false, 'message' => 'Assigning owners is switched off until connection/assignments_update.sql has been run in SSMS.'], 500);
+        if (!owner_ready()) json_out(['ok' => false, 'message' => 'Choosing who is in charge is switched off until connection/assignments_update.sql has been run in SSMS.'], 500);
         [$owner, $problem] = owner_clean($_POST['owner'] ?? '');
         if ($problem) json_out(['ok' => false, 'message' => $problem], 422);
         $st = $pdo->prepare("SELECT id, applicant_name, position, assigned_to FROM dbo.apptrack_applications WHERE id IN ($in)" . rb_and('application'));
@@ -282,7 +282,7 @@ if ($action === 'create') {
 } else {
     if ($newCv) doc_after_cv_replaced($existing['cv_file'] ?? null);   // kept as an older version when the documents table exists
     audit('Updated application', "#$id {$f['applicant_name']} (status: {$f['status']})" . ($newCv ? ' + new CV' : '')
-        . ($ownerOn && $owner !== $oldOwner ? '; owner: ' . ($owner ? owner_name($owner) : 'nobody') : ''));
+        . ($ownerOn && $owner !== $oldOwner ? '; in charge: ' . ($owner ? owner_name($owner) : 'nobody') : ''));
     flash($mailNote !== '' && str_contains($mailNote, 'could not') ? 'warning' : 'success', 'Application updated' . ($newCv ? ' and the CV replaced.' : '.') . ($mailNote !== '' ? ' ' . $mailNote : ''));
 }
 json_out(['ok' => true]);

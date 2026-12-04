@@ -31,7 +31,7 @@ function owner_clean($raw, ?int $current = null): array {
     $id = (int)$raw;
     if ($id <= 0) return [null, null];
     if ($id === (int)$current || isset(owner_choices()[$id])) return [$id, null];
-    return [null, 'Choose an owner from the list (only active accounts can own applications).'];
+    return [null, 'Choose who is in charge from the list (only active accounts can be chosen).'];
 }
 
 function owner_name(?int $id): string {

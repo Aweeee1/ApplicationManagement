@@ -39,7 +39,7 @@ if (tbl_ready('apptrack_interviews')) {
 }
 if (owner_ready()) {
     $unowned = (int)$pdo->query("SELECT COUNT(*) FROM dbo.apptrack_applications WHERE assigned_to IS NULL AND [status] NOT IN ('Accepted', 'Rejected', 'Withdrawn')" . rb_and('application'))->fetchColumn();
-    if ($unowned) $attention[] = ['person-dash', 'info', $unowned, $unowned === 1 ? 'open application has no owner' : 'open applications have no owner',
+    if ($unowned) $attention[] = ['person-dash', 'info', $unowned, $unowned === 1 ? 'open application has no one in charge' : 'open applications have no one in charge',
         url('pages/applications.php?owner=none'), 'Assign'];
 }
 $title = 'Dashboard';

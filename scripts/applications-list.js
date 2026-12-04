@@ -69,9 +69,9 @@
       const ids = selected(), v = ownerSel.value;
       if (!ids.length || v === '') return;
       const who = ownerSel.options[ownerSel.selectedIndex].text;
-      ask({ action: 'bulk_assign', ids, owner: v }, v === '0' ? 'Remove owner' : 'Assign applications',
-        v === '0' ? 'Remove the owner from ' + people(ids.length) + '?' : 'Assign ' + people(ids.length) + ' to ' + (who === 'Me' ? 'yourself' : who) + '?' + (who === 'Me' ? '' : ' They get a notification.'),
-        v === '0' ? 'Remove owner' : 'Assign', false);
+      ask({ action: 'bulk_assign', ids, owner: v }, v === '0' ? 'Remove person in charge' : 'Assign applications',
+        v === '0' ? 'Remove the person in charge from ' + people(ids.length) + '?' : 'Assign ' + people(ids.length) + ' to ' + (who === 'Me' ? 'yourself' : who) + '?' + (who === 'Me' ? '' : ' They get a notification.'),
+        v === '0' ? 'Remove person in charge' : 'Assign', false);
       ownerSel.value = '';
     });
     if (delBtn) delBtn.addEventListener('click', () => {
