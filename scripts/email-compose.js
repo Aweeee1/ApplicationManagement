@@ -73,8 +73,7 @@
     say(err, '');
     const text = 'To: ' + to.value + '\nSubject: ' + subject.value + '\n\n' + body.value;
     try {
-      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
-      else { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (!ok) throw new Error('copy'); }
+      if (!(await window.copyText(text, copyBtn))) throw new Error('copy');
       log('copy');
       const label = copyBtn.lastChild; const old = label.textContent;
       label.textContent = ' Copied';

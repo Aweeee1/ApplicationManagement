@@ -112,20 +112,7 @@
 
     const link = new URL(b.dataset.copyLink, location.href).href;
 
-    try {
-      await navigator.clipboard.writeText(link);
-    } catch (e) {
-      const t = document.createElement('textarea');
-
-      t.value = link;
-      t.setAttribute('readonly', '');
-      t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
-
-      document.body.appendChild(t);
-      t.select();
-      document.execCommand('copy');
-      t.remove();
-    }
+    if (!(await window.copyText(link, b))) { window.copyFailed('the link'); return; }
 
     const icon = b.querySelector('i');
     const old = icon.className;

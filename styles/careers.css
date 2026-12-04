@@ -202,3 +202,22 @@
 .ap-withdraw-confirm .form-label { font-weight: 600; }
 .ap-readonly + .ap-readonly { margin-top: .75rem; }
 @media (max-width: 575.98px) { .ap-withdraw-confirm .btn { width: 100%; } }
+
+/* ---- Status steps, refined ----
+   The joining line now runs exactly from the bottom of one circle to the top of the next. Steps still to come are
+   numbered, with a clearer outline and a dashed line, so they read as "not yet" rather than disappearing. */
+.ap-steps { counter-reset: apstep; }
+.ap-step { counter-increment: apstep; padding-bottom: 1.35rem; }
+.ap-step:not(:last-child)::before { top: calc(1.75rem + 4px); bottom: 4px; left: calc(.875rem - 1px); width: 2px; border-radius: 2px; }
+.ap-step.is-current:not(:last-child)::before,
+.ap-step.is-upcoming:not(:last-child)::before,
+.ap-step.is-skipped:not(:last-child)::before {
+  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--cr-mist) 55%, transparent) 0 5px, transparent 5px 10px);
+}
+.ap-dot { box-sizing: border-box; flex: none; font-weight: 700; line-height: 1; }
+.ap-step.is-upcoming .ap-dot { border-color: color-mix(in srgb, var(--cr-mist) 60%, transparent); color: var(--cr-mist); background: transparent; font-size: .8rem; }
+.ap-step.is-upcoming .ap-dot::before { content: counter(apstep); }
+.ap-step.is-skipped .ap-dot { border-style: dashed; border-color: color-mix(in srgb, var(--cr-mist) 60%, transparent); background: transparent; }
+.ap-step.is-current .ap-dot { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cr-blush) 25%, transparent); }
+.ap-step.is-current .ap-step-top strong { color: var(--cr-blush); }
+.ap-step-top { padding-top: .2rem; }

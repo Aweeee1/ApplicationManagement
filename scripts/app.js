@@ -1,3 +1,36 @@
+// ---------- Copy text to the clipboard (used by every Copy button) ----------
+// The modern clipboard only works on https:// or localhost. The company server is plain http://10.2.0.167, so there
+// the text is copied from a hidden box instead. That box goes inside the open pop-up (if any): a pop-up keeps the
+// keyboard focus inside itself, and a box outside it could not be selected, so nothing was copied before.
+// Returns true when the text was copied.
+window.copyText = async (text, near) => {
+  text = String(text ?? '');
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall through to the hidden box */ }
+  }
+  const host = (near && near.closest && near.closest('.modal, .offcanvas, .dropdown-menu')) || document.body;
+  const box = document.createElement('textarea');
+  box.value = text;
+  box.setAttribute('readonly', '');
+  box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none';
+  host.appendChild(box);
+  const back = document.activeElement;
+  box.focus({ preventScroll: true });
+  box.select();
+  box.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  box.remove();
+  if (back && back.focus) back.focus({ preventScroll: true });
+  return ok;
+};
+// Shown when copying is blocked (old browser or a strict setting): the person can still copy by hand.
+window.copyFailed = what => {
+  const msg = 'Could not copy ' + (what || 'that') + ' automatically. Select it and press Ctrl+C.';
+  if (window.appToast) appToast(msg, 'warning'); else alert(msg);
+};
+
 // Display settings, idle sign-out, count-up numbers, and the sign-in / sign-up helpers.
 (() => {
   const root = document.documentElement;

@@ -97,3 +97,14 @@ html:has(body.careers-page) { scroll-behavior: smooth; }
 }
 .cr-steps strong { font-weight: 600; font-size: 1rem; color: var(--cr-ink); line-height: 1.35; }
 .cr-steps span { font-size: .94rem; line-height: 1.5; color: var(--cr-mist); }
+
+/* Signed-in staff on a public page (careers): the bell and account menus take the careers colours.
+   Their styles in admin.css read --d-* colours, which are only set on staff pages, so without this
+   the menus had no background and the page showed through. */
+.app-nav .bell, .app-nav .acct {
+  --d-card: var(--cr-panel); --d-line: var(--cr-line); --d-text: var(--cr-ink); --d-mute: var(--cr-mist);
+  --d-acc: var(--cr-blush); --d-acc-text: var(--cr-blush);
+  --d-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 16px 40px rgba(0, 0, 0, .5);
+  --t-info: var(--cr-frost); --c-scheduled: #fb923c;
+}
+.app-nav .bell-menu, .app-nav .acct-menu { background: var(--cr-panel); color: var(--cr-ink); border: 1px solid var(--cr-line); box-shadow: var(--d-shadow); }

@@ -310,24 +310,8 @@
   copyBtn.addEventListener('click', async () => {
     if (!keyData) return;
 
-    try {
-      await navigator.clipboard.writeText(keyData.secret_key);
-    } catch (e) {
-      // Fallback: copy from a temporary field so the real key is copied even
-      // while it is hidden on screen.
-      const t = document.createElement('textarea');
-
-      t.value = keyData.secret_key;
-      t.setAttribute('readonly', '');
-      t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
-
-      document.body.appendChild(t);
-      t.select();
-
-      document.execCommand('copy');
-
-      t.remove();
-    }
+    // The real key is copied even while it is hidden on screen.
+    if (!(await window.copyText(keyData.secret_key, copyBtn))) { window.copyFailed('the key'); return; }
 
     copyBtn.lastElementChild.textContent = 'Copied!';
   });
@@ -368,20 +352,7 @@
 
     const link = location.origin + location.pathname + '#job-' + b.dataset.slug;
 
-    try {
-      await navigator.clipboard.writeText(link);
-    } catch (e) {
-      const t = document.createElement('textarea');
-
-      t.value = link;
-      t.setAttribute('readonly', '');
-      t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
-
-      document.body.appendChild(t);
-      t.select();
-      document.execCommand('copy');
-      t.remove();
-    }
+    if (!(await window.copyText(link, b))) { window.copyFailed('the link'); return; }
 
     const label = b.querySelector('span');
     const idle = label.textContent;

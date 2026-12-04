@@ -122,7 +122,7 @@
     b.setAttribute('aria-label', 'Copy ' + what);
     b.append(icon('clipboard'));
     b.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(value); } catch { return; }
+      if (!(await window.copyText(value, b))) { window.copyFailed(what); return; }
       b.replaceChildren(icon('check2'));
       b.classList.add('done');
       setTimeout(() => { b.replaceChildren(icon('clipboard')); b.classList.remove('done'); }, 1500);
