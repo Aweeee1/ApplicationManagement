@@ -179,7 +179,7 @@ $api = url('api/applications.php');
 </header>
 
 <?php if (can('applications.delete') && !recycle_ready('application')): ?>
-<div class="dash-alert warn flash-in" role="status"><i class="bi bi-archive"></i><span><strong>Deleting applications is switched off.</strong> Run <strong>connection/recycle_bin.sql</strong> once to turn on the Archive. Nothing is ever erased by accident: Delete moves items to the bin, where they can be restored.</span></div>
+<div class="dash-alert warn flash-in" role="status"><i class="bi bi-archive"></i><span><strong>Deleting applications is switched off.</strong> Run <strong>connection/recycle_bin.sql</strong> once to turn on the Archive. Nothing is ever erased: deleting moves an item to the Archive, where it can be restored.</span></div>
 <?php endif; ?>
 
 <form class="toolbar af anim-up" style="--i:1" method="get" id="filterForm">

@@ -1,9 +1,13 @@
 <?php
 // ---- Edit these for your server ----
-const DB_HOST = '10.2.0.167';
-const DB_NAME = 'LRNPH_OJT';
-const DB_USER = 'lrnph_ojt';
-const DB_PASS = 'Trainee@2026';
+// Database login and the secret-key encryption key live in connection/secrets.php, which is NOT in Git.
+// Copy connection/secrets.example.php to connection/secrets.php and fill it in on each computer or server.
+if (!is_file(__DIR__ . '/secrets.php')) {
+    http_response_code(500);
+    error_log('connection/secrets.php is missing. Copy connection/secrets.example.php to connection/secrets.php and fill it in.');
+    exit('The system is not set up yet on this server: connection/secrets.php is missing. See README.md, "Private settings".');
+}
+require_once __DIR__ . '/secrets.php';
 
 const APP_NAME   = 'La Rose Noire';
 const IDLE_LIMIT = 900; // 15 minutes (seconds)
@@ -22,7 +26,7 @@ const RECYCLE_DAYS      = 0;    // not used any more: deleted items are archived
 // Applicants' secret keys are also kept, encrypted with this value, so the Admin can look one up for an applicant who
 // lost theirs (services/secret.php). Keep it private, never change it once keys are stored (old keys could no longer
 // be read), and never put it in the database.
-const SECRET_ENC_KEY  = 'dfa9e0f13202f1132c253abbc946d5d95108e7e1190cc26ae2bc80ea73ce1627';
+// SECRET_ENC_KEY is defined in connection/secrets.php (private, not in Git).
 const SECRET_KEY_DAYS = 7;      // after applying, the applicant gets a secret key that lets them change their application for this many days
 
 const STATUSES   = ['Pending', 'Reviewed', 'Scheduled for Interview', 'Interviewed', 'Shortlisted', 'Accepted', 'Rejected', 'Withdrawn'];   // pipeline order; Shortlisted, Accepted and Rejected are decisions (HR Supervisor and above); Withdrawn = the applicant pulled out

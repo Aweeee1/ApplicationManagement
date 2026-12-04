@@ -35,7 +35,7 @@ if ($action === 'restore') {
             $pdo->prepare('UPDATE dbo.apptrack_applications SET deleted_at = NULL, deleted_by = NULL WHERE id = ?')->execute([$id]);
         } catch (Throwable $e) {
             // The applicant has applied again for the same role since this one was deleted.
-            if (is_unique_violation($e)) fail('This applicant already has a newer application for the same role that is still open, so this one cannot be restored as well. Reject or delete the newer one first, or keep this one in the bin.', 409);
+            if (is_unique_violation($e)) fail('This applicant already has a newer application for the same role that is still open, so this one cannot be restored as well. Reject or delete the newer one first, or leave this one in the Archive.', 409);
             throw $e;
         }
         audit('Restored application', "#$id $label");

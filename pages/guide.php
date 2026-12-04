@@ -29,8 +29,9 @@ ob_start(); ?>
 <p>This system keeps every job application in one place: the public careers page where people apply, and these staff pages where the HR team reviews them, books interviews and makes decisions.</p>
 <ol>
   <li><strong>Sign in</strong> with your work email and password. New staff can ask for an account with <em>Create an account</em>; a manager approves it before it works.</li>
-  <li>You land on the <strong>Dashboard</strong>: how many applications are at each stage, your own upcoming interviews, and the newest applications.</li>
-  <li>Use the menu at the top to move between pages. On a phone, the menu is behind the <i class="bi bi-list" aria-hidden="true"></i> button.</li>
+  <li>You land on the <strong>Dashboard</strong>: anything that <strong>needs your attention</strong>, how many applications are at each stage, your own upcoming interviews, and the newest applications.</li>
+  <li>Use the <strong>sidebar</strong> on the left to move between pages. It is grouped into Overview, Recruiting and Administration, and shows small counts: applications still <em>Pending</em>, and interviews <em>today</em>. <em>Collapse menu</em> at the bottom shrinks it to icons (hover an icon to see its name). On a phone or small tablet, open it with the <i class="bi bi-list" aria-hidden="true"></i> button.</li>
+  <li>The top bar shows where you are (for example <em>Recruiting › Applications</em>; click the first part to go to that section), the date and time, your <i class="bi bi-bell" aria-hidden="true"></i> notifications and your account menu.</li>
 </ol>
 <h3>Good to know</h3>
 <ul>
@@ -38,6 +39,7 @@ ob_start(); ?>
   <li>After <?= (int)MAX_ATTEMPTS ?> wrong passwords, the account is locked for <?= (int)LOCK_MINUTES ?> minutes.</li>
   <li><strong>Customize</strong> in your profile menu changes the theme (light or dark), text size and accent colour, for you only.</li>
   <li>Messages after an action (for example "Application updated.") appear in the bottom corner. Green ones close by themselves; warnings stay until you close them.</li>
+  <li>Dates are always written the same way: <em>4 Dec 2026</em>, or <em>4 Dec 2026, 9:55 AM</em> with a time.</li>
 </ul>
 <?php $sGetting = ob_get_clean();
 
@@ -61,13 +63,15 @@ ob_start(); ?>
 <?php $sRoles = ob_get_clean();
 
 ob_start(); ?>
-<p>The <strong>Applications</strong> page lists everyone who applied. Click a name (or anywhere on the row) to see all their details.</p>
+<p>The <strong>Applications</strong> page lists everyone who applied. Click a name to see all their details in a panel on the right.</p>
+<p>Each name has a small badge saying where it came from: <strong>Web</strong> (applied on the careers page) or <strong>Walk-in</strong> (entered by a staff member, with their role, for example <em>Walk-in · HR Officer</em>; hover the badge to see who).</p>
 <h3>Finding an application</h3>
 <ul>
   <li><strong>Search</strong> as you type: name, email, phone number (dashes do not matter), role, notes, or <code>#42</code> for application number 42.</li>
   <li><strong>Status chips</strong> (Pending, Reviewed, …) show one stage at a time, with how many are in each.</li>
   <li><strong>More filters</strong>: role, where it came from (careers page or added by staff), owner, the dates it was received, and rows per page. Each active filter shows as a pill; press its <i class="bi bi-x" aria-hidden="true"></i> to remove it, or <em>Clear all filters</em>.</li>
-  <li><strong>Quick views</strong>: <em>My applications</em> (the ones you own), <em>Interviews in the next 7 days</em>, and <em>Possible duplicates</em> (same email or phone for the same role).</li>
+  <li><strong>Quick views</strong>: <em>My applications</em> (the ones you own), <em>Interviews in the next 7 days</em>, <em>Interviews with no result yet</em> (the time has passed but nobody recorded how it went), and <em>Possible duplicates</em> (same email or phone for the same role).</li>
+  <li><strong>Previous / Next / Go</strong> under the list change page without reloading the screen. While the list refreshes, its rows show as grey bars for a moment.</li>
   <li><strong>Saved views</strong> remember a set of filters on this browser, so you can open them again in one click.</li>
 </ul>
 <h3>Adding an application</h3>
@@ -77,10 +81,14 @@ ob_start(); ?>
   <li>Choose the <strong>Owner</strong>: the recruiter who will follow it up (you, by default).</li>
   <li>Press <strong>Save application</strong>. If the same person already applied for the same role, you are warned before saving.</li>
 </ol>
+<h3>Changing a status from the list</h3>
+<p>Click a status badge (it has a small <i class="bi bi-chevron-down" aria-hidden="true"></i>) to see only the moves that are allowed from that status, and pick one. It is saved at once and a message confirms it. <em>Scheduled for Interview</em> needs a date, so it opens the Edit window with that status chosen.</p>
 <h3>The row menu</h3>
 <p><strong>Edit</strong> opens the application. The <i class="bi bi-three-dots" aria-hidden="true"></i> menu has: view details, preview or download the CV, <em>Assign to me</em>, and <em>Archive</em> (<?= e($who('applications.delete')) ?>).</p>
 <h3>Working on many at once</h3>
 <p>Tick the boxes on the left, then use the bar that appears: change status, assign to someone, or archive. To book interviews, open each application with Edit, because each needs its own date.</p>
+<h3>Undo</h3>
+<p>Right after you archive one or more applications, the message in the corner has an <strong>Undo</strong> button for a few seconds. It puts back exactly what you just archived. After that, use the <a href="#archive">Archive</a> page.</p>
 <h3>Export</h3>
 <p><strong>Export</strong> (<?= e($who('applications.export')) ?>) downloads everything that matches your current filters as a CSV file that opens in Excel.</p>
 <?php $sApps = ob_get_clean();
@@ -104,12 +112,13 @@ ob_start(); ?>
 <?php $sStatus = ob_get_clean();
 
 ob_start(); ?>
-<p>Clicking an applicant opens their details: contact information, the application, their progress through the stages, and these tools.</p>
+<p>Clicking an applicant opens their details in a panel on the right: contact information, the application, their progress through the stages, and these tools. The list stays in view, and the applicant you are looking at is highlighted.</p>
+<p>Use the <i class="bi bi-chevron-up" aria-hidden="true"></i> / <i class="bi bi-chevron-down" aria-hidden="true"></i> buttons at the top of the panel, or the <kbd>↑</kbd> and <kbd>↓</kbd> keys, to move to the previous or next applicant in the list (in the list's current order and filters). The counter shows where you are, for example <em>3 of 11</em>.</p>
 <ul>
   <li><strong>Email</strong> opens a ready-made message (interview invitation, acceptance or rejection) in your own email app. Check it, then send it from there. Nothing is sent by the system itself.</li>
   <li><strong>Call</strong> opens your phone app with their number (on a phone or a computer with calling).</li>
   <li><strong>Documents</strong>: the current CV and older versions, plus other files such as certificates. ID documents can only be opened by <?= e($who('documents.view_id')) ?>.</li>
-  <li><strong>Staff notes</strong>: a private thread for the team. Applicants never see it. You can remove your own notes; they are archived, not erased.</li>
+  <li><strong>Staff notes</strong>: a private thread for the team. Applicants never see it. You can remove your own notes (you are asked to confirm in the panel); they are archived, not erased.</li>
   <li><strong>Status history</strong>: every change, who made it, when, and any note.</li>
   <?php if (can('secrets.view')): ?><li><strong>Secret key</strong> (Admin only): see <a href="#keys">Applicants and secret keys</a>.</li><?php endif; ?>
 </ul>
@@ -127,7 +136,9 @@ ob_start(); ?>
 <h3>Emails to the applicant</h3>
 <p>When email is set up, the applicant is emailed automatically when their interview is <strong>booked</strong>, <strong>moved</strong> (new time, length, place or way it is held) or <strong>cancelled</strong>. The message after saving says whether the email went out. If it says the applicant could not be emailed, contact them yourself. Your notes and reasons are never put in these emails.</p>
 <h3>The Calendar</h3>
-<p>Shows every interview by month (as a list on phones). Filter by interviewer, or turn on <em>Show cancelled</em>. Click an interview to see its details and to:</p>
+<p>Switch between <strong>Month</strong> and <strong>Week</strong> beside the arrows. The week view shows the hours down the side, with each interview at its time (interviews at the same time sit side by side) and a red line at the current time. On phones both views show as a list by day. Filter by interviewer, or turn on <em>Show cancelled</em>.</p>
+<p><strong>Drag to move</strong> (on a computer): drag a scheduled interview to another day in the month view, or to a new time in the week view (in 15-minute steps). Dropping does not save anything yet: the Reschedule window opens with the new time filled in, so you can check it, add a reason and save. Days and times in the past cannot be chosen.</p>
+<p>Click an interview to see its details and to:</p>
 <ul>
   <li><strong>Reschedule</strong>: choose a new day and time (and, if needed, a new place or interviewer), with an optional reason. The interviewer is told.</li>
   <li><strong>Cancel interview</strong>: calls it off with an optional reason. The application goes back to <em>Reviewed</em>, and the interviewer is told.</li>
@@ -183,13 +194,16 @@ ob_start(); ?>
 ob_start(); ?>
 <p>Nothing in this system is ever erased. <strong>Archive</strong> (the old "Delete") hides an application, user or role from the normal lists, but it stays in the database with its CV, documents, history and notes.</p>
 <ul>
-  <li>The <strong>Archive</strong> page (profile menu) lists archived items by type, with who archived them and when.</li>
+  <li>The <strong>Archive</strong> page (in the sidebar, under Administration) lists archived items by type, with who archived them and when.</li>
+  <li>Just archived something by mistake? Press <strong>Undo</strong> in the message that appears.</li>
   <li><strong>Restore</strong> brings an item back exactly as it was.</li>
   <li>An archived user cannot sign in. An archived application does not count in the lists, duplicates or Analytics.</li>
 </ul>
 <?php $sArchive = ob_get_clean();
 
 ob_start(); ?>
+<h3>Needs your attention (Dashboard)</h3>
+<p>Shows only what is waiting on someone, each with a link to the matching list: applications still Pending after more than 3 days, interviews that have passed with no result recorded, and open applications with no owner. When nothing is waiting, it says so.</p>
 <h3>Analytics</h3>
 <p>Hiring figures for a period you choose (last 30 days, 90 days, 12 months or all time): applications received, how many were accepted, how long hiring and the first review took, applications per week, where they came from, and how far applications get through the stages.</p>
 <h3>Audit logs</h3>

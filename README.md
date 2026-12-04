@@ -1,13 +1,46 @@
 # La Rose Noire – Application Management System
 
-PHP 8+, MySQL/MariaDB, Bootstrap 5.3, vanilla JavaScript.
 
-## Run it (XAMPP/Laragon)
-1. Copy this folder into `htdocs` (or `www`).
-2. Start Apache and MySQL.
-3. Edit `connection/config.php` if your MySQL user/password differ (default: root / no password).
-4. Open `http://localhost/la-rose-noire/`. The database and tables are created automatically.
-5. Open **Sign up** and create the first account. The first account becomes the **admin**.
+## Run it
+
+**Stack:** PHP 8+ with the `sqlsrv` / `pdo_sqlsrv` drivers, Microsoft SQL Server 2016+ (database `LRNPH_OJT`), Bootstrap 5.3, vanilla JavaScript. Runs on XAMPP (Apache, uses `.htaccess`) or IIS (uses `web.config`).
+
+1. Copy the folder into `htdocs` (XAMPP) or the IIS site folder.
+2. **Private settings:** copy `connection/secrets.example.php` to `connection/secrets.php` and fill in the database login and `SECRET_ENC_KEY` (see *Private settings* below).
+3. Create the database tables by running the SQL scripts in SSMS, in the order below.
+4. Optional: fill in `connection/mail_config.php` to send interview emails (see *Interview emails to applicants*).
+5. On IIS, give the IIS accounts permission to change files in `storage` only (uploaded CVs, documents and pictures):
+   `icacls "<site folder>\storage" /grant "IIS_IUSRS:(OI)(CI)M" /grant "IUSR:(OI)(CI)M" /T`
+6. Open the folder address in a browser (it lands on the careers page). Staff sign in from *Staff sign in*.
+
+### SQL scripts: install order
+Every script is safe to run again. On an existing database, run only the ones not run yet; `reports_update.sql` at the end lists anything still missing.
+
+| # | Script | Adds |
+|---|---|---|
+| 1 | `schema_mssql.sql` | Core tables (applications, users, audit logs, jobs and more) |
+| 2 | `roles.sql` | The five staff roles |
+| 3 | `jobs_upgrade.sql` | Job details shown on the careers page |
+| 4 | `jobs_soft_delete.sql` | Archiving roles |
+| 5 | `recycle_bin.sql` | Archiving applications and users |
+| 6 | `features_update.sql` | Interviews, staff notes, status history |
+| 7 | `status_update.sql` | The status list and hiring steps |
+| 8 | `integrity_update.sql` | One open application per email and role |
+| 9 | `documents_update.sql` | Applicant documents (CV versions, certificates) |
+| 10 | `notifications_update.sql` | Bell notifications |
+| 11 | `assignments_update.sql` | Application owners |
+| 12 | `archive_update.sql` | Safety lock: rows can only be archived, never erased |
+| 13 | `secret_keys_update.sql` | Stored (encrypted) applicant secret keys |
+| 14 | `withdraw_update.sql` | Applicants can withdraw |
+| 15 | `reports_update.sql` | Faster reports; shows a checklist of what is installed |
+| – | `drop_unused_tables.sql` | Optional: removes three tables the system never used (see *Unused tables*) |
+
+### Private settings (`connection/secrets.php`)
+The database login (`DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`) and `SECRET_ENC_KEY` live in `connection/secrets.php`, which is in `.gitignore` and never goes to GitHub. `connection/mail_config.php` (email login) is private in the same way. Each computer or server keeps its own copy; copy them by hand, not through Git.
+
+- If `secrets.php` is missing, every page shows a short "not set up yet" message instead of an error.
+- `SECRET_ENC_KEY` must be the **same** on every copy that uses the same database, and must not change once applicants' keys are stored (they could no longer be read).
+- These values used to be in `connection/config.php`, which is in Git. If the repository has ever been public, change the SQL password, and ask for a script to change `SECRET_ENC_KEY` safely (it re-encrypts the stored keys).
 
 ## Folder structure
 | Folder | Purpose |
@@ -17,7 +50,7 @@ PHP 8+, MySQL/MariaDB, Bootstrap 5.3, vanilla JavaScript.
 | `pages/` | `dashboard.php`, `applications.php`, `users.php`, `audit-logs.php` |
 | `api/` | JSON endpoints: `applications.php`, `users.php`, `apply.php` (public), `ping.php` |
 | `components/` | `header.php`, `footer.php` |
-| `connection/` | `config.php` (settings), `db.php` (PDO + auto-created tables) |
+| `connection/` | `config.php` (settings), `secrets.php` (private: database login and encryption key, not in Git), `db.php` (PDO connection), `*.sql` (database scripts) |
 | `services/` | `helpers.php`, `audit.php`, `applications.php` (validation) |
 | `scripts/` | `app.js` (theme + idle logout), `crud.js` (modals, fetch, deep links) |
 | `styles/` | `style.css` |
@@ -253,3 +286,38 @@ Run `connection/withdraw_update.sql` once in SSMS (adds `withdrawn_at`, the **Wi
 - **What happens:** the status becomes Withdrawn (`api/withdraw.php`), a booked interview is cancelled and the interviewer is told, the status history keeps the reason, HR and the application's owner get a bell notification, the audit log records it, and the applicant gets a confirmation email when email is on. Their details can no longer be changed.
 - **Staff side:** Withdrawn has its own grey colour, filter chip, badge and dashboard tile. Staff can also set Withdrawn themselves (for an applicant who phones or emails) from any open status, and move it back to Reviewed.
 - Rules live in `services/tracking.php` (`STATUS_FLOW`, `WITHDRAW_REASONS`, `withdraw_ready()`).
+
+## December 2026 update: layout, speed and everyday tools
+
+**Layout**
+- Staff pages use a **sidebar** (Overview, Recruiting, Administration) instead of a menu across the top, with live counts (Pending applications, interviews today) and *Collapse menu* (icons only, remembered per computer). On phones it slides in from the ☰ button, and the top bar shows only the logo. Built in `components/header.php`; styles in `styles/style.css` (search "Staff sidebar").
+- The top bar shows a breadcrumb (*Recruiting › Applications*; the section links to its first page), the clock, the bell and the account menu.
+- Pages beside the sidebar use the full width; lists switch to stacked cards based on the list's own width (CSS container queries), so they also fit beside the sidebar and on tablets.
+- Moving between pages cross-fades instead of blanking the screen (`@view-transition`), and the slide-in animations only play on the first page of a visit.
+- Staff viewing the careers page while signed in see it as applicants do, plus *Back to dashboard*.
+
+**Applications**
+- **Walk-in** badge for applications entered by staff, with the role of the person who entered them (hover for the name); **Web** for the careers page.
+- **Details side panel**: the applicant's details slide in from the right; ↑ / ↓ (buttons or keys) move through the list. `scripts/applicant-details.js`.
+- **Change status from the list**: each status badge opens a menu of the allowed next statuses (`STATUS_FLOW`, decision permissions). Saved through `bulk_status` with `quiet=1`, and the row updates in place. *Scheduled for Interview* opens the Edit window.
+- **Undo after archiving**: the message after archiving has *Undo* (12 seconds), which calls `action=undo_delete`. It only restores what this person archived in their last archive action, within 2 minutes.
+- Previous / Next / Go update the list without reloading, and grey placeholder rows show while it loads.
+- New quick view *Interviews with no result yet* (`?iv=past`).
+
+**Dashboard and Calendar**
+- **Needs your attention** card: Pending for more than 3 days, interviews passed with no result, open applications with no owner, each linking to the matching list.
+- **Week view** on the Calendar (`?view=week&week=YYYY-MM-DD`), with overlapping interviews side by side and a current-time line.
+- **Drag to reschedule** (mouse): dropping an interview on a new day or time opens the Reschedule window with that time filled in, so the usual checks, notifications and emails still apply (`window.openReschedule` in `scripts/reschedule.js`).
+
+**Consistency and accessibility**
+- One date style everywhere: `fmt_date()`, `fmt_datetime()`, `fmt_time()` in `services/helpers.php` ("4 Dec 2026, 9:55 AM"); the same in `scripts/applicant-details.js`.
+- Accessibility pass (WCAG 2.1 AA): the keyboard focus ring uses a darker accent in light mode (it was 1.7:1, now about 5:1); yellow, orange and cyan badge text now reaches 4.5:1; confirmations inside the details panel replace the browser's own pop-up boxes.
+
+**Deployment notes (IIS)**
+- `web.config`: `httpErrors existingResponse="PassThrough"` so PHP's messages are not replaced by IIS error pages.
+- On IIS, refused requests are answered as HTTP 200 with `ok:false` (real code in the `X-App-Status` header), and PHP warnings go to a log file (`apptrack-php-errors.log` in the system temp folder), never into a reply.
+
+## Unused tables
+`tags`, `application_tags` and `scorecards` were created for planned features (tags on applications, interview ratings) and are not used. `connection/drop_unused_tables.sql` removes them, but only if they are empty and nothing else points to them. Running it is optional.
+
+`email_templates` **is** used: an active row there replaces the built-in wording of that email (`services/email_templates.php`), so it is kept.

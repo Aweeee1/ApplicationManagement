@@ -953,3 +953,8 @@ html[data-motion="1"] .admin-page .dp-drawer .modal-dialog { transition: none; }
    Yellow, orange and cyan badge text was 3.5–4.1:1 on its tint; mixing in more of the text colour brings every
    status badge to at least 4.5:1 while keeping its colour. */
 html:not([data-bs-theme="dark"]) .admin-page .badge { color: color-mix(in srgb, var(--b) 58%, var(--d-text)) !important; }
+
+/* "Are you sure?" row inside the details panel (deleting a note, issuing a new secret key) */
+.dp-ask { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; padding: .6rem .75rem; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--t-stop, #dc2626) 35%, var(--d-line)); background: color-mix(in srgb, var(--t-stop, #dc2626) 7%, var(--d-card)); }
+.dp-ask-text { flex: 1 1 14rem; font-size: .88rem; color: var(--d-text); }

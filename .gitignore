@@ -1,2 +1,3 @@
 # Private settings that must never go to GitHub
 connection/mail_config.php
+connection/secrets.php

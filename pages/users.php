@@ -75,7 +75,7 @@ include __DIR__ . '/../components/header.php';
   </header>
 
 <?php if (!recycle_ready('user')): ?>
-<div class="dash-alert warn flash-in" role="status"><i class="bi bi-archive"></i><span><strong>Deleting users is switched off.</strong> Run <strong>connection/recycle_bin.sql</strong> once to turn on the Archive. Nothing is ever erased by accident: Delete moves items to the bin, where they can be restored.</span></div>
+<div class="dash-alert warn flash-in" role="status"><i class="bi bi-archive"></i><span><strong>Deleting users is switched off.</strong> Run <strong>connection/recycle_bin.sql</strong> once to turn on the Archive. Nothing is ever erased: deleting moves an item to the Archive, where it can be restored.</span></div>
 <?php endif; ?>
 
 <?php if (!roles_ready()): ?>

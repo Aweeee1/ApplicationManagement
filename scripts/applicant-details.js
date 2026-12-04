@@ -82,9 +82,7 @@
           out.append(el('span', 'small text-body-secondary d-block', d.message));
           const reset = el('button', 'btn btn-sm btn-outline-danger mt-2'); reset.type = 'button';
           reset.innerHTML = '<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Issue a new key';
-          reset.addEventListener('click', () => {
-            if (confirm('Issue a new secret key for ' + (a.applicant_name || 'this applicant') + '? Any old key stops working. Give the new key to the applicant yourself.')) call('reset');
-          });
+          reset.addEventListener('click', () => askInline(reset, 'Issue a new secret key for ' + (a.applicant_name || 'this applicant') + '? Any old key stops working, so give the new key to the applicant yourself.', 'Issue new key', () => call('reset')));
           out.append(reset); btn.hidden = true; return;
         }
         const code = el('code', 'sk-key', d.key);
@@ -97,6 +95,25 @@
     box.append(btn, out);
     return box;
   };
+
+  // A small "Are you sure?" row inside the panel (instead of the browser's own pop-up box).
+  // Focus starts on the safe choice; Escape or "Keep" closes it.
+  const askInline = (after, text, yesLabel, onYes, back = after) => {
+    after.parentElement.querySelectorAll(':scope > .dp-ask').forEach(x => x.remove());
+    const row = el('div', 'dp-ask');
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', text);
+    const msg = el('span', 'dp-ask-text', text);
+    const yes = el('button', 'btn btn-sm btn-danger'); yes.type = 'button'; yes.textContent = yesLabel;
+    const no = el('button', 'btn btn-sm btn-outline-secondary'); no.type = 'button'; no.textContent = 'Keep';
+    const close = () => { row.remove(); back.focus(); };
+    no.addEventListener('click', close);
+    row.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    yes.addEventListener('click', () => { row.remove(); onYes(); });
+    row.append(msg, yes, no);
+    after.insertAdjacentElement('afterend', row);
+    no.focus();
+  };
+  const say = (text, type) => { if (window.appToast) appToast(text, type); };
 
   const copyBtn = (value, what) => {
     const b = el('button', 'dp-copy');
@@ -209,18 +226,18 @@
         const del = el('button', 'dp-note-del');
         del.type = 'button'; del.title = 'Delete this note'; del.setAttribute('aria-label', 'Delete this note');
         del.append(icon('trash3'));
-        del.addEventListener('click', async () => {
-          if (!confirm('Delete this note?')) return;
+        del.addEventListener('click', () => askInline(head, 'Delete this note? It moves to the Archive.', 'Delete note', async () => {
           const fd = new FormData();
           fd.append('csrf', csrfToken); fd.append('action', 'delete'); fd.append('note_id', n.id);
           try {
             const res = await fetch(notesApi, { method: 'POST', body: fd, credentials: 'same-origin' });
             const data = await res.json();
-            if (!data.ok) { alert(data.message || 'Could not delete the note.'); return; }
+            if (!data.ok) { say(data.message || 'Could not delete the note.', 'danger'); return; }
             state.notes = state.notes.filter(x => x.id !== n.id);
             renderThread(box, state, a);
-          } catch (e) { alert('Could not reach the server. Try again.'); }
-        });
+            say('Note deleted.', 'success');
+          } catch (e) { say('Could not reach the server. Check your connection and try again.', 'danger'); }
+        }, del));
         head.append(del);
       }
       li.append(head, el('div', 'dp-note-body', n.body));
