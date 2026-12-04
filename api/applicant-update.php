@@ -219,13 +219,17 @@ audit(
 );
 
 // Create administrator notification.
+// Tell HR, and the person in charge (once, even if they are also in HR).
+$inCharge = in_charge_of((int)$app['id']);
 notify_admins(
     (int)$app['id'],
     'applicant_updated',
     'Applicant updated their application',
     $f['applicant_name'] .
-    ' updated: ' . implode(', ', $changed) . '.'
+    ' updated: ' . implode(', ', $changed) . '.',
+    [$inCharge]
 );
+if ($inCharge) notify_user($inCharge, (int)$app['id'], 'applicant_updated', 'Your applicant updated their details', $f['applicant_name'] . ' updated: ' . implode(', ', $changed) . '.');
 
 // Return success.
 json_out([

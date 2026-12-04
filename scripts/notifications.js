@@ -51,4 +51,31 @@
     const res = await post({ do: 'read_all' });
     if (!res.ok) { items.forEach(i => { i.classList.add('unread'); i.querySelector('.bell-mark').hidden = false; }); refresh(); }
   });
+
+  // Tabs: All / Unread / In charge / Interviews / Updates. Day headings hide when nothing under them is shown.
+  const tabs = [...root.querySelectorAll('.bell-tab')];
+  const none = root.querySelector('.bell-none');
+  let filter = 'all';
+  const applyFilter = () => {
+    const items = [...root.querySelectorAll('.bell-item')];
+    let shown = 0;
+    items.forEach(it => {
+      const ok = filter === 'all' || (filter === 'unread' ? it.classList.contains('unread') : it.dataset.group === filter);
+      it.hidden = !ok; if (ok) shown++;
+    });
+    root.querySelectorAll('.bell-day').forEach(d => {
+      let n = d.nextElementSibling, any = false;
+      while (n && !n.classList.contains('bell-day')) { if (n.classList.contains('bell-item') && !n.hidden) { any = true; break; } n = n.nextElementSibling; }
+      d.hidden = !any;
+    });
+    if (none) none.hidden = !(items.length && shown === 0);
+  };
+  tabs.forEach(t => t.addEventListener('click', ev => {
+    ev.stopPropagation();
+    filter = t.dataset.filter;
+    tabs.forEach(x => { x.classList.toggle('on', x === t); x.setAttribute('aria-pressed', String(x === t)); });
+    applyFilter();
+  }));
+  // Marking read while on "Unread" takes the item away from that view.
+  root.addEventListener('click', ev => { if (filter === 'unread' && (ev.target.closest('.bell-mark') || ev.target.closest('.bell-readall'))) setTimeout(applyFilter, 0); });
 })();

@@ -62,7 +62,7 @@ if ($user) {
         // The latest notifications, shown in the bell dropdown.
         try {
             $listStmt = db()->prepare("
-                SELECT TOP 20 n.id, n.application_id, n.type, n.title, n.message, n.is_read, n.created_at, a.applicant_name
+                SELECT TOP 30 n.id, n.application_id, n.type, n.title, n.message, n.is_read, n.created_at, a.applicant_name
                 FROM dbo.apptrack_notifications n
                 LEFT JOIN dbo.apptrack_applications a ON a.id = n.application_id
                 WHERE n.user_id = ?
@@ -337,11 +337,24 @@ font-size:<?= e($prefs['size']) ?>%"
                                 </button>
                             </div>
 
+                            <!-- Show only one kind (in the browser, no reload) -->
+                            <div class="bell-tabs" role="group" aria-label="Show notifications">
+                                <button type="button" class="bell-tab on" data-filter="all" aria-pressed="true">All</button>
+                                <button type="button" class="bell-tab" data-filter="unread" aria-pressed="false">Unread</button>
+                                <button type="button" class="bell-tab" data-filter="assign" aria-pressed="false">In charge</button>
+                                <button type="button" class="bell-tab" data-filter="interview" aria-pressed="false">Interviews</button>
+                                <button type="button" class="bell-tab" data-filter="update" aria-pressed="false">Updates</button>
+                            </div>
+
                             <div class="bell-list">
 
-                                <?php foreach ($notifItems as $n):
+                                <?php $lastDay = ''; foreach ($notifItems as $n):
 
                                     $isNew = !(int)$n['is_read'];
+                                    // Day heading: Today, Yesterday, or the date
+                                    $nd = date('Y-m-d', strtotime((string)$n['created_at']));
+                                    $dayLabel = $nd === date('Y-m-d') ? 'Today' : ($nd === date('Y-m-d', strtotime('-1 day')) ? 'Yesterday' : fmt_date($nd));
+                                    if ($dayLabel !== $lastDay) { echo '<div class="bell-day">' . e($dayLabel) . '</div>'; $lastDay = $dayLabel; }
 
                                     // Opens the application the notification is about (its details pop-up), or the list.
                                     $href = !empty($n['application_id']) && !empty($n['applicant_name'])
@@ -350,7 +363,7 @@ font-size:<?= e($prefs['size']) ?>%"
 
                                 ?>
 
-                                    <div class="bell-item <?= $isNew ? 'unread' : '' ?>" data-id="<?= (int)$n['id'] ?>">
+                                    <div class="bell-item <?= $isNew ? 'unread' : '' ?> g-<?= e(notification_group((string)$n['type'])) ?>" data-id="<?= (int)$n['id'] ?>" data-group="<?= e(notification_group((string)$n['type'])) ?>">
 
                                         <a class="bell-link" href="<?= e($href) ?>">
 
@@ -379,6 +392,10 @@ font-size:<?= e($prefs['size']) ?>%"
                             <div class="bell-empty" <?= $notifItems ? 'hidden' : '' ?>>
                                 <i class="bi bi-bell" aria-hidden="true"></i>
                                 <span>No notifications yet</span>
+                            </div>
+                            <div class="bell-empty bell-none" hidden>
+                                <i class="bi bi-funnel" aria-hidden="true"></i>
+                                <span>Nothing of this kind right now.</span>
                             </div>
 
                         </div>

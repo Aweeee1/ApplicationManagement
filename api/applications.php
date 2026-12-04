@@ -80,12 +80,26 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
             $pdo->prepare('UPDATE dbo.apptrack_applications SET assigned_to = ? WHERE id IN (' . implode(',', array_fill(0, count($mids), '?')) . ')')
                 ->execute(array_merge([$owner], $mids));
             audit('Assigned applications (bulk)', count($mids) . ' to ' . ($owner ? owner_name($owner) . " (#$owner)" : 'nobody') . ': ' . id_list($mids));
-            if ($owner && $owner !== (int)($_SESSION['user']['id'] ?? 0)) {
+            // Who is told: the person now in charge, each person taken off, and HR. One message each, however many applications.
+            $by = notify_actor();
+            $me = (int)($_SESSION['user']['id'] ?? 0);
+            $names = fn(array $rows) => implode(', ', array_slice(array_map(fn($r0) => $r0['applicant_name'], $rows), 0, 3)) . (count($rows) > 3 ? ' and ' . (count($rows) - 3) . ' more' : '');
+            $one = fn(array $r0) => $r0['applicant_name'] . ($r0['position'] ? ' (' . $r0['position'] . ')' : '');
+            if ($owner) {
                 $n0 = count($move);
-                notify_user($owner, (int)$move[0]['id'], 'application_assigned', $n0 === 1 ? 'Application assigned to you' : $n0 . ' applications assigned to you',
-                    $n0 === 1 ? $move[0]['applicant_name'] . ' (' . $move[0]['position'] . ') is now yours to follow up.'
-                              : 'Including ' . implode(', ', array_slice(array_column($move, 'applicant_name'), 0, 3)) . ($n0 > 3 ? ' and ' . ($n0 - 3) . ' more' : '') . '. Open "My applications" to see them.');
+                notify_user($owner, (int)$move[0]['id'], 'application_assigned', $n0 === 1 ? 'You are now in charge' : 'You are now in charge of ' . $n0 . ' applications',
+                    $n0 === 1 ? $by . ' put you in charge of ' . $one($move[0]) . '.' : $by . ' put you in charge of ' . $names($move) . '. Open "My applications" to see them.');
             }
+            $byOld = [];
+            foreach ($move as $r0) if ((int)$r0['assigned_to']) $byOld[(int)$r0['assigned_to']][] = $r0;
+            foreach ($byOld as $oldId => $rows) {
+                notify_user($oldId, (int)$rows[0]['id'], 'application_unassigned', count($rows) === 1 ? 'Taken off an application' : 'Taken off ' . count($rows) . ' applications',
+                    $by . ' took you off ' . (count($rows) === 1 ? $one($rows[0]) : $names($rows)) . '.' . ($owner ? ' ' . owner_name($owner) . ' is now in charge.' : ''));
+            }
+            notify_admins((int)$move[0]['id'], 'assignment_changed', 'Person in charge changed',
+                $by . ($owner ? ' put ' . ($owner === $me ? 'themselves' : owner_name($owner)) . ' in charge of ' : ' removed the person in charge of ')
+                . (count($move) === 1 ? $one($move[0]) : count($move) . ' applications: ' . $names($move)) . '.',
+                array_merge([$me, (int)$owner], array_keys($byOld)));
         }
         $n = count($move);
         $who = $owner ? (($owner === (int)($_SESSION['user']['id'] ?? 0)) ? 'you' : owner_name($owner)) : 'nobody';
@@ -117,7 +131,7 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
     $decision = in_array($newStatus, ['Shortlisted', 'Accepted', 'Rejected'], true);
     if ($decision && !can('applications.decide')) json_out(['ok' => false, 'message' => 'Shortlisting, accepting or rejecting an application needs ' . perm_role_label('applications.decide') . ' or above. Choose another status, or ask a supervisor.'], 403);
     $note = trim((string)($_POST['status_note'] ?? '')) ?: 'Changed in bulk from the applications list';
-    $st = $pdo->prepare("SELECT id, applicant_name, position, status FROM dbo.apptrack_applications WHERE id IN ($in)" . rb_and('application'));
+    $st = $pdo->prepare("SELECT id, applicant_name, position, status" . (owner_ready() ? ', assigned_to' : '') . " FROM dbo.apptrack_applications WHERE id IN ($in)" . rb_and('application'));
     $st->execute($ids);
     $found = $st->fetchAll();
     if (!$found) json_out(['ok' => false, 'message' => 'Those applications were not found. Refresh the page and try again.'], 404);
@@ -148,10 +162,23 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
     if ($changed) audit('Changed status (bulk)', count($changed) . " application(s) set to $newStatus: " . id_list($changed));
     $mailFail = 0; $mailed = 0;
     foreach ($ivBefore as [$aid, $aname, $apos, $curIv]) {
-        interview_notify($aid, $aname, $apos, $curIv, null, $newStatus);
+        interview_notify($aid, $aname, $apos, $curIv, null, $newStatus, false);   // the person in charge gets the status message below instead
         $mn = interview_mail($aid, $curIv, null, $newStatus);   // applicants whose interview was called off are emailed
         if ($mn !== '') { if (str_contains($mn, 'could not')) $mailFail++; else $mailed++; }
     }   // tell interviewers whose interviews were called off
+    // Tell each person in charge (one message each) that someone else changed the status of their applications.
+    if ($changed) {
+        $by = notify_actor();
+        $byOwner = [];
+        foreach ($found as $r0) if (in_array((int)$r0['id'], $changed, true) && (int)($r0['assigned_to'] ?? 0)) $byOwner[(int)$r0['assigned_to']][] = $r0;
+        foreach ($byOwner as $ownerId => $rows) {
+            $first = $rows[0];
+            notify_user($ownerId, (int)$first['id'], 'status_changed', count($rows) === 1 ? 'Status changed' : count($rows) . ' of your applications changed',
+                count($rows) === 1
+                    ? $by . ' moved ' . $first['applicant_name'] . ($first['position'] ? ' (' . $first['position'] . ')' : '') . ' from ' . $first['status'] . ' to ' . $newStatus . '.'
+                    : $by . ' moved ' . implode(', ', array_slice(array_column($rows, 'applicant_name'), 0, 3)) . (count($rows) > 3 ? ' and ' . (count($rows) - 3) . ' more' : '') . ' to ' . $newStatus . '.');
+        }
+    }
     $n = count($changed);
     $parts = [];
     if ($same) $parts[] = "$same already had that status.";
@@ -272,9 +299,15 @@ try {
 
 // Saved. Files and the audit log are handled only after the database change is final.
 // Interviewers hear about interviews assigned to them, changed, moved to someone else, or called off.
-interview_notify($action === 'create' ? $newId : $id, $f['applicant_name'], (string)$f['position'], $curIv, $iv, $f['status']);
+$statusMoved = $action !== 'create' && ($existing['status'] ?? '') !== $f['status'];
+interview_notify($action === 'create' ? $newId : $id, $f['applicant_name'], (string)$f['position'], $curIv, $iv, $f['status'], !$statusMoved);
 $mailNote = interview_mail($action === 'create' ? $newId : $id, $curIv, $iv, $f['status']);   // tells the applicant (services/mailer.php)
 if ($ownerOn) owner_notify($action === 'create' ? $newId : $id, $action === 'create' ? null : $oldOwner, $owner, $f['applicant_name'], (string)$f['position']);
+// The person in charge hears when someone else moves their application to another status (one message, with the interview time if one was booked).
+if ($statusMoved && $owner && (int)$owner === (int)$oldOwner) {
+    notify_user((int)$owner, $id, 'status_changed', 'Status changed', notify_actor() . ' moved ' . $f['applicant_name'] . ($f['position'] ? ' (' . $f['position'] . ')' : '')
+        . ' from ' . $existing['status'] . ' to ' . $f['status'] . ($f['status'] === STATUS_SCHEDULED && $iv && !empty($iv['at']) ? ', interview on ' . fmt_datetime($iv['at']) : '') . '.');
+}
 
 if ($action === 'create') {
     audit('Created application', "#$newId {$f['applicant_name']} ({$f['position']})" . ($newCv ? ' + CV' : ''));

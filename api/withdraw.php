@@ -47,13 +47,8 @@ db_tx(function (PDO $pdo) use ($appId, $from, $current, $note, $applicant) {
 
 $who = $app['applicant_name'] . ($app['position'] ? ' (' . $app['position'] . ')' : '');
 interview_notify($appId, (string)$app['applicant_name'], (string)$app['position'], $current, null, STATUS_WITHDRAWN);
-notify_admins($appId, 'application_withdrawn', 'Applicant withdrew their application', $who . ' withdrew their application' . ($reason !== '' ? ': ' . $reason : '') . '.');
-$owner = (int)($app['assigned_to'] ?? 0);
-if ($owner) {   // the owner hears about it too, unless the HR notification above already reached them
-    $r = db()->prepare('SELECT role FROM dbo.apptrack_users WHERE id = ?');
-    $r->execute([$owner]);
-    if (in_array((string)$r->fetchColumn(), roles_with('notifications'), true)) $owner = 0;
-}
+$owner = (int)($app['assigned_to'] ?? 0);   // told once, personally, even if they are also in HR
+notify_admins($appId, 'application_withdrawn', 'Applicant withdrew their application', $who . ' withdrew their application' . ($reason !== '' ? ': ' . $reason : '') . '.', [$owner]);
 if ($owner) notify_user($owner, $appId, 'application_withdrawn', 'Your applicant withdrew', $who . ' withdrew their application' . ($reason !== '' ? ': ' . $reason : '') . '.');
 audit('Applicant withdrew application', "#$appId {$app['applicant_name']}: was $from" . ($reason !== '' ? " ($reason)" : ''), $applicant);
 withdraw_mail($appId);

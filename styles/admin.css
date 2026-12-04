@@ -958,3 +958,15 @@ html:not([data-bs-theme="dark"]) .admin-page .badge { color: color-mix(in srgb, 
 .dp-ask { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; padding: .6rem .75rem; border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--t-stop, #dc2626) 35%, var(--d-line)); background: color-mix(in srgb, var(--t-stop, #dc2626) 7%, var(--d-card)); }
 .dp-ask-text { flex: 1 1 14rem; font-size: .88rem; color: var(--d-text); }
+
+/* Bell: filter tabs, day headings, and an icon colour per kind (in charge = blue, interviews = orange, updates = accent) */
+.bell-menu { width: 26rem; }
+.bell-tabs { display: flex; gap: .3rem; padding: .55rem .75rem; border-bottom: 1px solid var(--d-line); overflow-x: auto; scrollbar-width: none; }
+.bell-tab { flex: none; padding: .25rem .65rem; border: 1px solid var(--d-line); border-radius: 99px; background: transparent; color: var(--d-mute); font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.bell-tab:hover { color: var(--d-text); }
+.bell-tab.on { color: var(--d-text); border-color: color-mix(in srgb, var(--d-acc) 60%, var(--d-line)); background: color-mix(in srgb, var(--d-acc) 18%, transparent); }
+.bell-day { position: sticky; top: 0; z-index: 1; padding: .4rem 1rem; font-size: .74rem; font-weight: 700; color: var(--d-mute); background: color-mix(in srgb, var(--d-text) 4%, var(--d-card)); border-bottom: 1px solid var(--d-line); }
+.bell-day[hidden], .bell-item[hidden], .bell-none[hidden] { display: none !important; }
+.bell-item.g-assign .bell-ico { color: var(--t-info, #2563eb); background: color-mix(in srgb, var(--t-info, #2563eb) 13%, transparent); }
+.bell-item.g-interview .bell-ico { color: var(--c-scheduled, #ea580c); background: color-mix(in srgb, var(--c-scheduled, #ea580c) 13%, transparent); }
+@media (max-width: 575.98px) { .bell-menu { width: calc(100vw - 1.5rem); } }

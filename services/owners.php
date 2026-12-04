@@ -39,9 +39,19 @@ function owner_name(?int $id): string {
     return owner_choices()[$id] ?? 'A former user';
 }
 
-// Tells the new owner (not the person who made the change; see notify_user).
+// Tells everyone involved when the person in charge changes (nobody is told about their own change; see notify_user):
+//   the person now in charge, the person taken off it, and HR (the 'notifications' permission) so they can follow who handles what.
 function owner_notify(int $appId, ?int $old, ?int $new, string $applicant, string $position): void {
-    if (!$new || $new === $old) return;
-    notify_user($new, $appId, 'application_assigned', 'Application assigned to you',
-        $applicant . ($position !== '' ? ' (' . $position . ')' : '') . ' is now yours to follow up.');
+    if ((int)$new === (int)$old) return;
+    require_once __DIR__ . '/notifications.php';
+    $who = $applicant . ($position !== '' ? ' (' . $position . ')' : '');
+    $by = notify_actor();
+    $me = (int)($_SESSION['user']['id'] ?? 0);
+    if ($new) notify_user($new, $appId, 'application_assigned', 'You are now in charge',
+        $by . ' put you in charge of ' . $who . '.' . ($old ? ' ' . owner_name($old) . ' was in charge before.' : ''));
+    if ($old) notify_user($old, $appId, 'application_unassigned', 'Taken off an application',
+        $by . ' took you off ' . $who . '.' . ($new ? ' ' . owner_name($new) . ' is now in charge.' : ' Nobody is in charge of it now.'));
+    notify_admins($appId, 'assignment_changed', 'Person in charge changed',
+        $by . ($new ? ' put ' . ($new === $me ? 'themselves' : owner_name($new)) . ' in charge of ' . $who : ' removed the person in charge of ' . $who)
+        . ($old ? ' (was ' . owner_name($old) . ').' : '.'), [$me, (int)$new, (int)$old]);
 }

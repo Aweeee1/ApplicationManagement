@@ -56,6 +56,8 @@ INSERT @need SELECT 'Rule', 'Notification kinds include application_withdrawn',
   CASE WHEN EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.apptrack_notifications') AND definition LIKE '%application_withdrawn%') THEN 1 ELSE 0 END, 'withdraw_update.sql';
 INSERT @need SELECT 'Rule', 'Notification kinds include application_assigned',
   CASE WHEN EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.apptrack_notifications') AND definition LIKE '%application_assigned%') THEN 1 ELSE 0 END, 'assignments_update.sql';
+INSERT @need SELECT 'Rule', 'Notification kinds include status_changed, note_added and more',
+  CASE WHEN EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.apptrack_notifications') AND definition LIKE '%status_changed%') THEN 1 ELSE 0 END, 'notifications_more_update.sql';
 INSERT @need SELECT 'Rule', 'Role list uses the five HR roles',
   CASE WHEN EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_apptrack_users_role' AND definition LIKE '%hr_supervisor%') THEN 1 ELSE 0 END, 'roles.sql';
 

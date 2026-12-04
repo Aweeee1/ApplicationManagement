@@ -32,6 +32,7 @@ Every script is safe to run again. On an existing database, run only the ones no
 | 12 | `archive_update.sql` | Safety lock: rows can only be archived, never erased |
 | 13 | `secret_keys_update.sql` | Stored (encrypted) applicant secret keys |
 | 14 | `withdraw_update.sql` | Applicants can withdraw |
+| 14a | `notifications_more_update.sql` | More notification kinds (in charge changes, status, notes, interviews) |
 | 14b | `email_log_update.sql` | Email history (only needed if the database was not built from `schema_mssql.sql`) |
 | 15 | `reports_update.sql` | Faster reports; shows a checklist of what is installed |
 | – | `structure_check.sql` | Read-only check: lists anything missing and the script that adds it |
@@ -323,3 +324,9 @@ Run `connection/withdraw_update.sql` once in SSMS (adds `withdrawn_at`, the **Wi
 `tags`, `application_tags` and `scorecards` were created for planned features (tags on applications, interview ratings) and are not used. `connection/drop_unused_tables.sql` removes them, but only if they are empty and nothing else points to them. Running it is optional.
 
 `email_templates` **is** used: an active row there replaces the built-in wording of that email (`services/email_templates.php`), so it is kept.
+
+## Notifications for the person in charge
+Run `connection/notifications_more_update.sql` once (adds 5 notification kinds). Nobody is ever notified about their own change.
+- **In charge changes** (`owner_notify()` in `services/owners.php`, and bulk *Assign to…*): the new person in charge ("Maria put you in charge of …"), the person taken off (`application_unassigned`), and HR (`assignment_changed`). Bulk changes send one message per person.
+- **Applications you are in charge of** (`notify_in_charge()` in `services/notifications.php`): status changed by someone else (`status_changed`, one combined message for bulk changes), interview booked / moved / reassigned / cancelled (`interview_update`, skipped when you are the interviewer, who is told already), new note (`note_added`), applicant changed details or withdrew.
+- **Bell**: tabs (All, Unread, In charge, Interviews, Updates), day headings (Today, Yesterday, date), the last 30 notifications, icon colour per kind.

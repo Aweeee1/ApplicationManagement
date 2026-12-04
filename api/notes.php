@@ -55,6 +55,9 @@ if ($action === 'add') {
         ->execute([$id, $_SESSION['user']['id'], mb_substr($_SESSION['user']['name'], 0, 120), $body]);
     $nid = (int)$pdo->lastInsertId();
     audit('Added staff note', "#$id {$app['applicant_name']}");
+    // The person in charge hears about notes others add (a short preview; the full note is in the panel).
+    require_once __DIR__ . '/../services/notifications.php';
+    notify_in_charge($id, 'note_added', 'New note', notify_actor() . ' added a note on ' . $app['applicant_name'] . ': "' . (mb_strlen($body) > 120 ? mb_substr($body, 0, 117) . '…' : $body) . '"');
     $row = $pdo->prepare('SELECT id, author_id, author_name, body, created_at FROM dbo.apptrack_notes WHERE id = ?');
     $row->execute([$nid]);
     json_out(['ok' => true, 'note' => $row->fetch()]);

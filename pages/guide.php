@@ -155,7 +155,14 @@ ob_start(); ?>
   <li><strong>My applications</strong> on the Applications page shows only yours.</li>
 </ul>
 <h3>Notifications</h3>
-<p>The <i class="bi bi-bell" aria-hidden="true"></i> bell shows a number when something needs your attention: an interview assigned to you, moved, given to someone else or cancelled, and an application assigned to you. <?= e($who('notifications')) ?> also get one for every new application and every change an applicant makes. Click one to open the application.</p>
+<p>The <i class="bi bi-bell" aria-hidden="true"></i> bell shows a number when something needs your attention. You are never notified about your own changes. You get one when:</p>
+<ul>
+  <li><strong>Who is in charge changes:</strong> you are put in charge of an application, or taken off one (and who took over).</li>
+  <li><strong>Your interviews:</strong> one is assigned to you, moved, given to someone else or cancelled.</li>
+  <li><strong>Applications you are in charge of:</strong> someone else changes the status, books, moves or cancels its interview, or adds a note; the applicant changes their details or withdraws.</li>
+  <?php if (can('notifications')): ?><li><strong>For HR (<?= e($who('notifications')) ?>):</strong> every new application, every change an applicant makes, every withdrawal, and whenever someone changes who is in charge of an application.</li><?php endif; ?>
+</ul>
+<p>Use the tabs at the top of the bell (<em>All</em>, <em>Unread</em>, <em>In charge</em>, <em>Interviews</em>, <em>Updates</em>) to see one kind at a time. Notifications are grouped by day. Click one to open the application, or <i class="bi bi-check2" aria-hidden="true"></i> to mark it read.</p>
 <?php $sOwners = ob_get_clean();
 
 ob_start(); ?>

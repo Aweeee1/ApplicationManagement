@@ -187,8 +187,14 @@ function interview_apply(int $appId, string $status, ?array $iv, ?array $current
 //   called off               -> "Interview cancelled" for the interviewer (not when it is marked Interviewed)
 // $current is the interview as it was before the save (or null), $iv the interview details saved (or null).
 // Call it after the change is saved. Nobody is notified about their own change (see notify_user()).
-function interview_notify(int $appId, string $applicant, string $position, ?array $current, ?array $iv, string $newStatus): void {
+function interview_notify(int $appId, string $applicant, string $position, ?array $current, ?array $iv, string $newStatus, bool $tellInCharge = true): void {
     require_once __DIR__ . '/notifications.php';
+    // The person in charge of the application also hears about it (unless they are the interviewer, who is told already,
+    // or the caller sends them one combined message instead).
+    $inCharge = function (string $title, string $msg) use ($appId, $tellInCharge, $current, $iv, $newStatus) {
+        if (!$tellInCharge || $newStatus === 'Withdrawn') return;
+        notify_in_charge($appId, 'interview_update', $title, $msg, [(int)($current['interviewer_id'] ?? 0), (int)($iv['interviewer_id'] ?? 0)]);
+    };
     $when = function (?string $at, ?string $mode = null, ?string $where = null, ?int $minutes = null): string {
         if (!$at) return 'a time not yet set';
         $t = strtotime($at);
@@ -208,6 +214,9 @@ function interview_notify(int $appId, string $applicant, string $position, ?arra
         if ($newId && $newId !== $oldId) {
             notify_user($newId, $appId, 'interview_assigned', 'Interview assigned to you', "$who on $newWhen.");
         }
+        $by = notify_actor();
+        if (!$current) $inCharge('Interview booked', "$by booked an interview for $who on $newWhen" . (!empty($iv['interviewer_name']) ? ' with ' . $iv['interviewer_name'] : '') . '.');
+        elseif ($newId !== $oldId) $inCharge('Interviewer changed', "$by gave the interview for $who to " . (!empty($iv['interviewer_name']) ? $iv['interviewer_name'] : 'nobody yet') . '.');
         if ($oldId && $oldId !== $newId) {
             notify_user($oldId, $appId, 'interview_reassigned', 'Interview reassigned',
                 "$who on $oldWhen is now " . ($iv['interviewer_name'] ? 'with ' . $iv['interviewer_name'] : 'without an interviewer') . '. You no longer need to attend.');
@@ -218,12 +227,16 @@ function interview_notify(int $appId, string $applicant, string $position, ?arra
                 || (string)$current['mode'] !== (string)$iv['mode']
                 || (string)($current['location_or_link'] ?? '') !== (string)($iv['where'] ?? '');
             if ($changed) notify_user($newId, $appId, 'interview_changed', 'Interview changed', "$who is now on $newWhen (was " . $when($current['scheduled_at']) . ').');
+            if ($changed) $inCharge('Interview moved', notify_actor() . " moved the interview for $who to $newWhen (was " . $when($current['scheduled_at']) . ').');
         }
         return;
     }
     // The application left "Scheduled for Interview": the open interview was cancelled, unless it took place.
     if ($current && $oldId && $newStatus !== STATUS_SCHEDULED && $newStatus !== 'Interviewed') {
         notify_user($oldId, $appId, 'interview_cancelled', 'Interview cancelled', "$who on $oldWhen was called off. The application is now $newStatus.");
+    }
+    if ($current && $newStatus !== STATUS_SCHEDULED && $newStatus !== 'Interviewed') {
+        $inCharge('Interview cancelled', notify_actor() . " called off the interview for $who on $oldWhen. The application is now $newStatus.");
     }
 }
 
