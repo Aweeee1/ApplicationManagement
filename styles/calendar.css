@@ -73,3 +73,66 @@
 .hide-cancelled .cal-ev.s-cancelled,
 .hide-cancelled .s-cancelled-item,
 .hide-cancelled .cal-agenda-group.only-cancelled { display: none; }
+
+/* ---- Month / Week switch ---- */
+.cal-views { display: inline-flex; margin-left: .5rem; padding: 3px; border: 1px solid var(--d-line); border-radius: 10px; background: var(--d-card); }
+.cal-view-btn { padding: .35rem .85rem; border-radius: 7px; font-size: .9rem; font-weight: 600; color: var(--d-mute); text-decoration: none; }
+.cal-view-btn:hover { color: var(--d-text); background: color-mix(in srgb, var(--d-acc) 10%, transparent); }
+.cal-view-btn.on { color: var(--d-text); background: color-mix(in srgb, var(--d-acc) 22%, transparent); }
+.cal-view-btn:focus-visible { outline: 2px solid var(--d-acc); outline-offset: 1px; }
+
+/* ---- Week grid ---- */
+.cal-week { --hh: 4rem; --gut: 4.25rem; overflow: hidden; }
+.wk-head, .wk-body { display: grid; grid-template-columns: var(--gut) repeat(7, minmax(0, 1fr)); }
+.wk-head { border-bottom: 1px solid var(--d-line); background: color-mix(in srgb, var(--d-text) 3%, var(--d-card)); position: sticky; top: 0; z-index: 2; }
+.wk-dayhead { display: flex; align-items: baseline; gap: .4rem; padding: .55rem .7rem; font-size: .84rem; color: var(--d-mute); border-left: 1px solid color-mix(in srgb, var(--d-line) 75%, transparent); }
+.wk-dayhead b { font-size: 1.05rem; color: var(--d-text); font-variant-numeric: tabular-nums; }
+.wk-dayhead.today b { display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; border-radius: 99px; background: var(--d-acc); color: var(--on-accent, #1a0a10); }
+.wk-times { display: grid; grid-auto-rows: var(--hh); }
+.wk-time { position: relative; font-size: .74rem; color: var(--d-mute); text-align: right; padding-right: .55rem; }
+.wk-time span { position: relative; top: -.55em; }
+.wk-time:first-child span { top: .2rem; }
+.wk-col {
+  position: relative; height: calc(var(--hours) * var(--hh));
+  border-left: 1px solid color-mix(in srgb, var(--d-line) 75%, transparent);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hh) - 1px), color-mix(in srgb, var(--d-line) 70%, transparent) calc(var(--hh) - 1px), color-mix(in srgb, var(--d-line) 70%, transparent) var(--hh));
+}
+.wk-col.weekend { background-color: color-mix(in srgb, var(--d-text) 2%, transparent); }
+.wk-col.past { background-color: color-mix(in srgb, var(--d-text) 3.5%, transparent); }
+.wk-col.today { background-color: color-mix(in srgb, var(--d-acc) 6%, transparent); }
+.wk-ev {
+  position: absolute; margin: 0; z-index: 1;
+  top: calc(var(--top) / 60 * var(--hh) + 1px);
+  height: calc(var(--len) / 60 * var(--hh) - 3px); min-height: 1.5rem;
+  left: calc(var(--lane) / var(--lanes) * (100% - 6px) + 3px);
+  width: calc((100% - 6px) / var(--lanes) - 2px);
+  display: flex; flex-direction: column; align-items: stretch; gap: .05rem; overflow: hidden; padding: .25rem .45rem;
+}
+.wk-ev .cal-ev-time { display: flex; align-items: center; gap: .3rem; font-size: .74rem; }
+.wk-ev .cal-ev-time i { color: var(--s); font-size: .72rem; }
+.wk-ev .cal-ev-name { font-weight: 600; }
+.wk-ev-role { font-size: .74rem; color: var(--d-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-ev.short { flex-direction: row; align-items: center; gap: .35rem; }
+.wk-ev.short .wk-ev-role { display: none; }
+.wk-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--t-stop, #dc2626); z-index: 3; pointer-events: none; }
+.wk-now::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: inherit; }
+
+/* ---- Drag to reschedule (mouse only; the Reschedule button does the same with a keyboard or touch) ---- */
+.cal-ev[draggable="true"] { cursor: grab; }
+.cal-ev.dragging { opacity: .45; cursor: grabbing; }
+.cal-dragging .cal-day.drop-ok, .cal-dragging .wk-col.drop-ok { outline: 2px dashed var(--d-acc); outline-offset: -3px; background-color: color-mix(in srgb, var(--d-acc) 10%, transparent); }
+.cal-dragging .cal-day.drop-no, .cal-dragging .wk-col.drop-no { cursor: not-allowed; }
+.wk-ghost { position: absolute; left: 3px; right: 3px; z-index: 4; pointer-events: none; padding: .2rem .45rem; border-radius: 6px; font-size: .78rem; font-weight: 700;
+  color: var(--d-text); background: color-mix(in srgb, var(--d-acc) 30%, var(--d-card)); border: 2px dashed var(--d-acc); }
+@media (hover: none) { .cal-drag-hint { display: none; } }
+
+@media (max-width: 767.98px) {
+  .cal-views { margin-left: auto; }
+}
+
+/* Week view: interviews under an hour show on one line (time, then name); the role is in the pop-up */
+.wk-ev { line-height: 1.2; }
+.wk-ev.short { flex-direction: row; align-items: center; gap: .4rem; padding-top: 0; padding-bottom: 0; }
+.wk-ev.short .cal-ev-time { flex: none; }
+.wk-ev.short .cal-ev-name { flex: 1 1 auto; min-width: 0; }
+.wk-ev.short .wk-ev-role { display: none; }

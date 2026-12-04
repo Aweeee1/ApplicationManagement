@@ -529,3 +529,170 @@ html.seen .anim-up, html.seen .table tbody tr, .no-anim tr { animation: none !im
   .app-nav .nav-link { padding: .5rem .6rem; gap: .35rem; }
   .app-nav .nav-link::after { left: .6rem; right: .6rem; }
 }
+
+/* =====================================================================
+   Staff sidebar (components/header.php). The top bar keeps the page title, clock, bell and account menu.
+   From 992px wide the sidebar is always shown; below that it slides in from the left (menu button).
+   ===================================================================== */
+:root { --side-w: 256px; --side-mini-w: 76px; }
+.app-side {
+  --bs-offcanvas-width: 280px;
+  display: flex; flex-direction: column;
+  background: var(--card-bg); color: var(--bs-body-color);
+  border-right: 1px solid var(--bs-border-color);
+  view-transition-name: app-side;
+}
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 1.1rem 1rem .9rem 1.15rem; }
+.side-brand { display: flex; align-items: center; gap: .7rem; min-width: 0; text-decoration: none; color: inherit;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 800; font-size: .95rem; letter-spacing: .06em; text-transform: uppercase; }
+.side-brand img { width: 36px; height: 36px; border-radius: 10px; flex: none; object-fit: cover; }
+.side-brand .side-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-body { flex: 1 1 auto; overflow-y: auto; padding: .25rem .75rem 1rem; }
+.side-group { margin: 1.1rem .65rem .4rem; font-size: .72rem; font-weight: 700; color: var(--bs-secondary-color); letter-spacing: .04em; }
+.side-group:first-child { margin-top: .35rem; }
+.side-nav { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+.side-link {
+  position: relative; display: flex; align-items: center; gap: .75rem; width: 100%;
+  min-height: 2.6rem; padding: .5rem .8rem; border: 0; border-radius: var(--r-ctl);
+  background: transparent; color: var(--bs-body-color); font: inherit; font-size: .92rem; font-weight: 600; text-align: left;
+  text-decoration: none; white-space: nowrap; transition: background-color .15s, color .15s;
+}
+.side-link > i { font-size: 1.1rem; width: 1.25rem; text-align: center; flex: none; color: var(--bs-secondary-color); transition: color .15s; }
+.side-link:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.side-link:hover > i { color: var(--bs-body-color); }
+.side-link.active { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-text); }
+[data-bs-theme="dark"] .side-link.active { color: color-mix(in srgb, var(--accent) 45%, white); }
+.side-link.active > i { color: inherit; }
+.side-link.active::before { content: ""; position: absolute; left: -.75rem; top: .55rem; bottom: .55rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.side-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.side-foot { padding: .75rem; border-top: 1px solid var(--bs-border-color); display: grid; gap: .15rem; }
+.side-mini-btn { display: none; }
+
+/* Top bar on staff pages */
+.app-top .top-title { margin: 0; font-weight: 700; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.side-toggle { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; margin-left: .25rem; border: 1px solid var(--bs-border-color);
+  border-radius: var(--r-ctl); background: transparent; color: var(--bs-body-color); font-size: 1.35rem; }
+.side-toggle:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+@media (min-width: 992px) {
+  body.has-side { padding-left: var(--side-w); transition: padding-left .2s ease; }
+  .app-side.offcanvas { position: fixed; inset: 0 auto 0 0; width: var(--side-w); visibility: visible; transform: none; transition: width .2s ease; z-index: 1035; }
+  .side-close { display: none; }
+  .side-mini-btn { display: flex; }
+  body.has-side .app-top > .container-xl { max-width: none; padding-left: clamp(1rem, 2vw, 2rem); padding-right: clamp(1rem, 2vw, 2rem); }
+  body.has-side:not(.dash-page) main.container-xl { max-width: 1480px; }
+  body.has-side main.container-xl { padding-left: clamp(1rem, 2vw, 2rem); padding-right: clamp(1rem, 2vw, 2rem); }
+
+  /* Collapsed: icons only, the name shows on hover */
+  html.side-mini body.has-side { padding-left: var(--side-mini-w); }
+  html.side-mini .app-side.offcanvas { width: var(--side-mini-w); }
+  html.side-mini .side-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  html.side-mini .side-head { justify-content: center; padding-left: .5rem; padding-right: .5rem; }
+  html.side-mini .side-group { height: 1px; margin: .8rem .9rem; background: var(--bs-border-color); }
+  html.side-mini .side-link { justify-content: center; padding-left: 0; padding-right: 0; }
+  html.side-mini .side-mini-btn > i { transform: scaleX(-1); }
+}
+@media (max-width: 991.98px) {
+  .app-side .side-body { padding-bottom: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { body.has-side, .app-side.offcanvas { transition: none !important; } }
+/* Menu button first, then the logo (phones and tablets) */
+.app-top > .container-xl { flex-wrap: nowrap; }
+.app-top .side-toggle { order: -1; margin: 0 .6rem 0 0; flex: none; }
+.app-top .navbar-brand { min-width: 0; }
+/* Phones: the staff top bar shows only the logo, so the clock, bell and account menu have room */
+@media (max-width: 575.98px) {
+  .app-top .brand-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* ---------- Sidebar, refined ----------
+   The sidebar's logo row and the top bar share one height and one bottom line, so the two read as one frame. */
+:root { --top-h: 64px; }
+@media (min-width: 992px) {
+  .app-top { min-height: var(--top-h); padding-top: 0 !important; padding-bottom: 0 !important; }
+  .app-top > .container-xl { min-height: var(--top-h); }
+  .side-head { height: var(--top-h); padding-top: 0; padding-bottom: 0; border-bottom: 1px solid var(--bs-border-color); }
+}
+.app-side { background: color-mix(in srgb, var(--card-bg) 94%, var(--bs-body-bg)); }
+.side-body { padding-top: .5rem; scrollbar-width: thin; }
+.side-group { margin: 1.25rem .8rem .45rem; font-size: .75rem; font-weight: 600; letter-spacing: .02em; }
+.side-link { min-height: 2.5rem; gap: .8rem; }
+.side-link > i { font-size: 1.05rem; }
+.side-link.active { font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.side-link.active::before { left: -.75rem; top: .5rem; bottom: .5rem; width: 4px; border-radius: 0 4px 4px 0; }
+.side-count { margin-left: auto; min-width: 1.5rem; height: 1.35rem; padding: 0 .45rem; border-radius: 99px; display: inline-grid; place-items: center;
+  font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+  background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--bs-body-color); }
+.side-link.active .side-count { background: var(--accent); color: var(--on-accent); }
+.side-foot { gap: .1rem; padding: .6rem .75rem .9rem; }
+.side-foot .side-link { min-height: 2.3rem; font-size: .88rem; font-weight: 500; color: var(--bs-secondary-color); }
+.side-foot .side-link > i { color: inherit; }
+.side-foot .side-link:hover { color: var(--bs-body-color); }
+
+/* Top bar: where you are ("Recruiting > Applications") instead of repeating the page heading */
+.top-crumb { align-items: center; gap: .5rem; min-width: 0; font-size: .92rem; }
+.top-crumb-group { color: var(--bs-secondary-color); font-weight: 500; white-space: nowrap; }
+.top-crumb > .bi { font-size: .7rem; color: var(--bs-secondary-color); }
+.top-crumb-page { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (min-width: 992px) {
+  /* Collapsed sidebar: counts become a small dot on the icon */
+  html.side-mini .side-count { position: absolute; top: .3rem; right: .55rem; min-width: .55rem; width: .55rem; height: .55rem; padding: 0; font-size: 0; background: var(--accent); }
+  html.side-mini .side-count .visually-hidden { position: absolute; }
+  html.side-mini .side-link.active::before { left: -.75rem; }
+  html.side-mini .side-head { border-bottom: 1px solid var(--bs-border-color); }
+}
+
+/* Pages beside the sidebar: content keeps a comfortable width and lines up with the top bar's left edge */
+@media (min-width: 992px) {
+  body.has-side main.container-xl { margin-left: 0; margin-right: auto; }
+  body.has-side .app-top > .container-xl, body.has-side main.container-xl { padding-left: clamp(1.25rem, 2.2vw, 2.25rem); padding-right: clamp(1.25rem, 2.2vw, 2.25rem); }
+  body.has-side .site-footer { text-align: left; padding-left: clamp(1.25rem, 2.2vw, 2.25rem); }
+}
+/* Pop-ups, toasts and the idle warning are centred on the content area, not on the whole window */
+@media (min-width: 992px) {
+  body.has-side .toast-stack { right: 1.25rem; }
+  body.has-side .idle-warn { left: calc(50% + var(--side-w) / 2); }
+  html.side-mini body.has-side .idle-warn { left: calc(50% + var(--side-mini-w) / 2); }
+}
+
+/* Beside the sidebar, the top bar and the page use the full width that is left (open or collapsed),
+   so there is no empty band on the right on wide screens. Both start at the same left edge. */
+@media (min-width: 992px) {
+  body.has-side .app-top > .container-xl,
+  body.has-side main.container-xl,
+  body.has-side.dash-page main.container-xl { max-width: none !important; margin-left: 0 !important; margin-right: 0 !important; }
+}
+
+/* Breadcrumb: the section name goes to that section's first page */
+a.top-crumb-group { text-decoration: none; border-radius: 6px; padding: .1rem .3rem; margin-left: -.3rem; }
+a.top-crumb-group:hover { color: var(--bs-body-color); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+a.top-crumb-group:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Loading placeholders: while a list refreshes (search, filters, page links), its rows turn into grey shimmering bars */
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.dtable[aria-busy="true"] tbody td > * { visibility: hidden; }
+.dtable[aria-busy="true"] tbody td { position: relative; }
+.dtable[aria-busy="true"] tbody td:not(.sel-cell)::after {
+  content: ""; position: absolute; left: .75rem; right: .75rem; top: 50%; height: .8rem; margin-top: -.4rem; border-radius: 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bs-body-color) 7%, transparent) 25%, color-mix(in srgb, var(--bs-body-color) 14%, transparent) 50%, color-mix(in srgb, var(--bs-body-color) 7%, transparent) 75%);
+  background-size: 200% 100%; animation: shimmer 1.1s linear infinite;
+}
+.dtable[aria-busy="true"] tbody td:first-child:not(.sel-cell)::after, .dtable[aria-busy="true"] tbody td.sel-cell + td::after { right: 30%; }
+@media (prefers-reduced-motion: reduce) { .dtable[aria-busy="true"] tbody td::after { animation: none; } }
+html[data-motion="1"] .dtable[aria-busy="true"] tbody td::after { animation: none; }
+
+/* Undo button inside a corner message (after archiving) */
+.app-toast-undo { flex: none; display: inline-flex; align-items: center; gap: .3rem; margin-left: .25rem; padding: .3rem .7rem; border: 1px solid currentColor; border-radius: 8px;
+  background: transparent; color: inherit; font: inherit; font-size: .85rem; font-weight: 700; white-space: nowrap; }
+.app-toast-undo:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.app-toast-undo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ===== Accessibility: keyboard focus ring =====
+   The pale pink accent is too light to see on white (1.7:1). In light mode the ring uses the darker accent text colour
+   (5:1); in dark mode the lightened pink (8:1). Widths and offsets stay as each control sets them. */
+:root, [data-bs-theme="light"] { --focus-ring: var(--accent-text); }
+[data-bs-theme="dark"] { --focus-ring: color-mix(in srgb, var(--accent) 45%, white); }
+html[data-contrast="1"] { --focus-ring: #000; }
+html[data-contrast="1"][data-bs-theme="dark"] { --focus-ring: #fff; }
+:focus-visible, *:focus-visible { outline-color: var(--focus-ring) !important; }

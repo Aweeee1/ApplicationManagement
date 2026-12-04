@@ -46,7 +46,12 @@ html:has(body.careers-page) { scroll-behavior: smooth; }
 .public-link { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .2rem; font-size: .92rem; font-weight: 500; color: var(--cr-mist); text-decoration: none; }
 .public-link:hover { color: var(--cr-ink); text-decoration: underline; text-underline-offset: 3px; }
 .app-nav:has(.public-link) .navbar-toggler,
-.app-nav:has(.public-link) .order-lg-2 { display: none !important; }   /* no menu to open (!important beats Bootstrap's .d-flex) */
+.app-nav:has(.public-link):not(:has(.acct)) .order-lg-2 { display: none !important; }
+/* Signed-in staff on the careers page: "Back to dashboard", bell and account stay visible; on phones the link shows as an icon */
+@media (max-width: 575.98px) {
+  .app-nav:has(.acct) .order-lg-2 .public-link { font-size: 0; gap: 0; }
+  .app-nav:has(.acct) .order-lg-2 .public-link i { font-size: 1.25rem; }
+}   /* no menu to open (!important beats Bootstrap's .d-flex) */
 .app-nav:has(.public-link) .navbar-collapse { display: flex !important; flex-basis: auto; flex-grow: 0; margin-left: auto; }
 
 /* ---- Buttons ---- */

@@ -154,7 +154,7 @@ function clean_interview(array $in, ?array $current, int $appId): array {
         $end = (clone $dt)->modify("+$dur minutes")->format('Y-m-d H:i:s');
         $c = db()->prepare("SELECT TOP 1 a.applicant_name, i.scheduled_at FROM dbo.apptrack_interviews i JOIN dbo.apptrack_applications a ON a.id = i.application_id WHERE i.interviewer_id = ? AND i.[status] = 'scheduled' AND i.application_id <> ? AND i.scheduled_at < ? AND DATEADD(MINUTE, i.duration_minutes, i.scheduled_at) > ?");
         $c->execute([$iid, $appId, $end, $at]);
-        if ($x = $c->fetch()) $err[] = $iname . ' already has an interview with ' . $x['applicant_name'] . ' at ' . date('M j, g:i A', strtotime($x['scheduled_at'])) . ' that overlaps this time. Choose another time or interviewer.';
+        if ($x = $c->fetch()) $err[] = $iname . ' already has an interview with ' . $x['applicant_name'] . ' at ' . fmt_datetime($x['scheduled_at']) . ' that overlaps this time. Choose another time or interviewer.';
     }
     return [['at' => $at, 'duration' => $dur, 'mode' => $mode, 'where' => $where !== '' ? $where : null, 'interviewer_id' => $iid, 'interviewer_name' => $iname], $err];
 }
@@ -233,7 +233,7 @@ function interview_notify(int $appId, string $applicant, string $position, ?arra
 // Each step: ['key', 'title', 'state' => done|current|upcoming|skipped, 'date' => 'March 4, 2026' or '', 'text'].
 function applicant_progress(array $app): array {
     $status = (string)($app['status'] ?? 'Pending');
-    $fmt = fn($d) => $d ? date('F j, Y', strtotime((string)$d)) : '';
+    $fmt = fn($d) => fmt_date($d);
 
     // First time the application reached each status (and first time it left Pending).
     $first = []; $reviewedAt = null; $everScheduled = false;

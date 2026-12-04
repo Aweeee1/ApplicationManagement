@@ -58,9 +58,9 @@
     msg.className = 'alert alert-danger form-msg d-none mb-0';
     form.elements.application_id.value = d.app;
     document.getElementById('rsWho').textContent = d.name + (d.role ? ', ' + d.role : '');
-    document.getElementById('rsCurrent').textContent = d.when
+    document.getElementById('rsCurrent').textContent = (d.when
       ? 'Currently ' + d.when + (d.who_name ? ' with ' + d.who_name : '') + '.'
-      : 'No date has been set yet.';
+      : 'No date has been set yet.') + (d.note ? ' ' + d.note : '');
     const future = d.at && d.at >= nowLocal() ? d.at : '';
     if (fp) { if (future) fp.setDate(future, false); else fp.clear(); fp.jumpToDate(future || new Date()); }
     else { at.min = nowLocal(); at.value = future; }
@@ -71,14 +71,18 @@
     syncWhere();
   };
 
+  const openWith = d => {
+    loadPicker().then(makePicker, () => {}).finally(() => { fill(d); bootstrap.Modal.getOrCreateInstance(modalEl).show(); });
+  };
+  // Also used by the calendar after an interview is dragged to a new day or time (scripts/calendar.js).
+  window.openReschedule = openWith;
+
   document.addEventListener('click', ev => {
     const btn = ev.target.closest('[data-reschedule]');
     if (!btn) return;
     let d;
     try { d = JSON.parse(btn.dataset.reschedule); } catch (e) { return; }
-    const show = () => {
-      loadPicker().then(makePicker, () => {}).finally(() => { fill(d); bootstrap.Modal.getOrCreateInstance(modalEl).show(); });
-    };
+    const show = () => openWith(d);
     const parent = btn.closest('.modal.show');
     if (parent && parent !== modalEl) {
       parent.addEventListener('hidden.bs.modal', show, { once: true });

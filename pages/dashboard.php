@@ -2,6 +2,7 @@
 require __DIR__ . '/../auth/session.php';
 require_login();
 require_once __DIR__ . '/../services/tracking.php';
+require_once __DIR__ . '/../services/owners.php';
 $pdo = db();
 $counts = array_fill_keys(STATUSES, 0);
 foreach ($pdo->query('SELECT status, COUNT(*) c FROM dbo.apptrack_applications' . rb_where('application') . ' GROUP BY status') as $r) $counts[$r['status']] = (int)$r['c'];
@@ -24,6 +25,22 @@ if (tbl_ready('apptrack_interviews')) {
     $ivSt = $pdo->prepare("SELECT TOP 5 i.scheduled_at, i.duration_minutes, i.mode, i.location_or_link, a.id, a.applicant_name, a.position FROM dbo.apptrack_interviews i JOIN dbo.apptrack_applications a ON a.id = i.application_id WHERE i.[status] = 'scheduled' AND i.interviewer_id = ? AND i.scheduled_at >= DATEADD(HOUR, -1, SYSDATETIME())" . rb_and('application', 'a') . ' ORDER BY i.scheduled_at');
     $ivSt->execute([(int)$_SESSION['user']['id']]);
     $upcoming = $ivSt->fetchAll();
+}
+// Needs your attention: things that are waiting on someone. Each one links to the matching list.
+$staleDays = 3;
+$attention = [];
+$stale = (int)$pdo->query("SELECT COUNT(*) FROM dbo.apptrack_applications WHERE [status] = 'Pending' AND created_at < DATEADD(DAY, -$staleDays, SYSDATETIME())" . rb_and('application'))->fetchColumn();
+if ($stale) $attention[] = ['hourglass-split', 'wait', $stale, $stale === 1 ? "application has waited more than $staleDays days for a first look" : "applications have waited more than $staleDays days for a first look",
+    url('pages/applications.php?status=Pending&to=' . date('Y-m-d', strtotime("-$staleDays days"))), 'Review'];
+if (tbl_ready('apptrack_interviews')) {
+    $noResult = (int)$pdo->query("SELECT COUNT(DISTINCT i.application_id) FROM dbo.apptrack_interviews i JOIN dbo.apptrack_applications a ON a.id = i.application_id WHERE i.[status] = 'scheduled' AND DATEADD(MINUTE, i.duration_minutes, i.scheduled_at) < SYSDATETIME()" . rb_and('application', 'a'))->fetchColumn();
+    if ($noResult) $attention[] = ['calendar-x', 'stop', $noResult, $noResult === 1 ? 'interview has passed with no result recorded' : 'interviews have passed with no result recorded',
+        url('pages/applications.php?iv=past'), 'Record results'];
+}
+if (owner_ready()) {
+    $unowned = (int)$pdo->query("SELECT COUNT(*) FROM dbo.apptrack_applications WHERE assigned_to IS NULL AND [status] NOT IN ('Accepted', 'Rejected', 'Withdrawn')" . rb_and('application'))->fetchColumn();
+    if ($unowned) $attention[] = ['person-dash', 'info', $unowned, $unowned === 1 ? 'open application has no owner' : 'open applications have no owner',
+        url('pages/applications.php?owner=none'), 'Assign'];
 }
 $title = 'Dashboard';
 $bodyClass = 'admin-page';
@@ -80,11 +97,30 @@ $stage = function (string $s) use ($counts, $total): string {
       <?php else: ?>
         No applications yet. Add one, or share the careers page.
       <?php endif; ?>
-      <?php if ($lastLogin): ?><span class="db-last">Last signed in <?= e(date('j M Y, g:i a', strtotime($lastLogin))) ?></span><?php endif; ?>
+      <?php if ($lastLogin): ?><span class="db-last">Last signed in <?= e(fmt_datetime($lastLogin)) ?></span><?php endif; ?>
     </p>
   </div>
   <a class="btn btn-primary db-new" href="<?= url('pages/applications.php?new=1') ?>"><i class="bi bi-plus-lg" aria-hidden="true"></i> New application</a>
 </header>
+
+<!-- Needs your attention: only shown when something is waiting -->
+<?php if ($attention): ?>
+<section class="db-card db-attn" aria-labelledby="attnTitle">
+  <div class="db-card-head"><h2 id="attnTitle"><i class="bi bi-flag" aria-hidden="true"></i> Needs your attention</h2></div>
+  <ul class="db-attn-list">
+    <?php foreach ($attention as [$ic, $tone, $n, $text, $href, $act]): ?>
+      <li><a class="db-attn-row tone-<?= $tone ?>" href="<?= e($href) ?>">
+        <span class="db-attn-ico" aria-hidden="true"><i class="bi bi-<?= $ic ?>"></i></span>
+        <span class="db-attn-text"><strong><?= $n ?></strong> <?= e($text) ?></span>
+        <span class="db-attn-act"><?= e($act) ?> <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+      </a></li>
+    <?php endforeach; ?>
+  </ul>
+</section>
+<?php else: ?>
+<p class="db-allclear"><i class="bi bi-check2-circle" aria-hidden="true"></i> Nothing is waiting on anyone right now.</p>
+<?php endif; ?>
+
 
 <!-- Every status once, in hiring order. Select a stage to open those applications. -->
 <section class="db-card db-stages" aria-labelledby="stagesTitle">
@@ -121,7 +157,7 @@ $stage = function (string $s) use ($counts, $total): string {
         <li><a class="db-row" href="<?= url('pages/applications.php?open=' . $r['id']) ?>">
           <span class="av st-<?= status_slug($r['status']) ?>" aria-hidden="true"><?= e($ini($r['applicant_name'])) ?></span>
           <span class="db-row-main"><span class="db-row-title"><?= e($r['applicant_name']) ?></span><small><?= e($r['position']) ?></small></span>
-          <span class="db-row-side"><?= badge($r['status']) ?><small><?= e(date('j M', strtotime($r['created_at']))) ?></small></span>
+          <span class="db-row-side"><?= badge($r['status']) ?><small><?= e(fmt_date($r['created_at'])) ?></small></span>
         </a></li>
       <?php endforeach; ?>
     </ul>
@@ -140,7 +176,7 @@ $stage = function (string $s) use ($counts, $total): string {
               <span class="db-row-main">
                 <span class="db-row-title"><?= e($u['applicant_name']) ?></span>
                 <small><?= e($u['position']) ?></small>
-                <small><?= $today ? 'Today' : e(date('l', $ts)) ?>, <?= e(date('g:i A', $ts)) ?>, <?= e(strtolower(INTERVIEW_MODES[$u['mode']] ?? '')) ?><?= $u['location_or_link'] && !preg_match('#^https?://#i', $u['location_or_link']) ? ', ' . e($u['location_or_link']) : '' ?></small>
+                <small><?= $today ? 'Today' : e(date('l', $ts)) ?>, <?= e(fmt_time($ts)) ?>, <?= e(strtolower(INTERVIEW_MODES[$u['mode']] ?? '')) ?><?= $u['location_or_link'] && !preg_match('#^https?://#i', $u['location_or_link']) ? ', ' . e($u['location_or_link']) : '' ?></small>
               </span>
             </a></li>
           <?php endforeach; ?>
@@ -181,7 +217,7 @@ $stage = function (string $s) use ($counts, $total): string {
             <span class="db-row-title"><?= e($l['action']) ?></span>
             <small><?= e($l['user_name']) ?><?= $l['details'] !== '' && $l['details'] !== null ? ': ' . e($l['details']) : '' ?></small>
           </span>
-          <small class="db-time"><?= e(date('j M, g:i a', strtotime($l['created_at']))) ?></small>
+          <small class="db-time"><?= e(fmt_datetime($l['created_at'])) ?></small>
         </a></li>
       <?php endforeach; ?>
     </ul>

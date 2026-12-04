@@ -32,8 +32,31 @@ if ($action === 'delete') {
     if (!$row) json_out(['ok' => false, 'message' => 'Application not found.'], 404);
     $pdo->prepare('UPDATE dbo.apptrack_applications SET deleted_at = SYSDATETIME(), deleted_by = ? WHERE id = ?')->execute([$_SESSION['user']['id'], $id]);
     audit('Deleted application', "#$id {$row['applicant_name']} (archived, kept in the database)");
+    $_SESSION['undo_archive'] = ['ids' => [$id], 'at' => time()];   // the message after the reload offers Undo
     flash('success', 'Application archived. It stays in the database and can be restored from the Archive at any time.');
     json_out(['ok' => true]);
+}
+
+// ---- Undo: put back what this person just archived (the Undo button in the message after archiving) ----
+// Only the applications archived in this session's last archive action, by this person, in the last 2 minutes.
+if ($action === 'undo_delete') {
+    if (!can('applications.delete')) json_out(['ok' => false, 'message' => 'Restoring applications needs ' . perm_role_label('applications.delete') . ' or above.'], 403);
+    $undo = $_SESSION['undo_archive'] ?? null;
+    unset($_SESSION['undo_archive']);
+    if (!$undo || time() - (int)$undo['at'] > 120 || empty($undo['ids'])) json_out(['ok' => false, 'message' => 'It is too late to undo here. You can still restore it from the Archive.'], 410);
+    $ids = array_values(array_map('intval', $undo['ids']));
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    try {
+        $st = $pdo->prepare("UPDATE dbo.apptrack_applications SET deleted_at = NULL, deleted_by = NULL WHERE deleted_at IS NOT NULL AND deleted_by = ? AND id IN ($in)");
+        $st->execute(array_merge([(int)$_SESSION['user']['id']], $ids));
+    } catch (Throwable $e) {
+        if (is_unique_violation($e)) json_out(['ok' => false, 'message' => 'This applicant has applied again for the same role since, so the old application cannot come back as well. You can find it in the Archive.'], 409);
+        throw $e;
+    }
+    $n = $st->rowCount();
+    if ($n) audit('Restored application (undo)', $n . ' put back right after archiving: ' . id_list($ids));
+    flash($n ? 'success' : 'warning', $n ? ($n === 1 ? 'Application restored.' : $n . ' applications restored.') : 'Nothing to put back: it may already have been restored.');
+    json_out(['ok' => true, 'count' => $n]);
 }
 
 // ---- Bulk actions (several applications at once, from the checkboxes on the list) ----
@@ -81,6 +104,7 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
         $pdo->prepare('UPDATE dbo.apptrack_applications SET deleted_at = SYSDATETIME(), deleted_by = ? WHERE deleted_at IS NULL AND id IN (' . implode(',', array_fill(0, count($fids), '?')) . ')')
             ->execute(array_merge([$_SESSION['user']['id']], $fids));
         audit('Deleted applications (bulk)', count($fids) . ' archived, kept in the database: ' . id_list($fids));
+        $_SESSION['undo_archive'] = ['ids' => $fids, 'at' => time()];
         $n = count($fids);
         flash('success', $n . ($n === 1 ? ' application was' : ' applications were') . ' archived. ' . ($n === 1 ? 'It stays' : 'They stay') . ' in the database and can be restored from the Archive at any time.');
         json_out(['ok' => true, 'count' => $n]);
@@ -140,6 +164,11 @@ if (in_array($action, ['bulk_status', 'bulk_delete', 'bulk_assign'], true)) {
     else $msg = $n . ($n === 1 ? ' application' : ' applications') . ' set to ' . $newStatus . '.' . ($parts ? ' ' . implode(' ', $parts) : '');
     if ($mailed) $msg .= ' ' . $mailed . ' applicant' . ($mailed === 1 ? ' was' : 's were') . ' emailed that their interview was cancelled.';
     if ($mailFail) $msg .= ' ' . $mailFail . ' applicant' . ($mailFail === 1 ? '' : 's') . ' could not be emailed about the cancelled interview, so please contact them yourself.';
+    // quiet=1: the list updates itself and shows the message (quick status menu), so nothing waits for the next page.
+    if (($_POST['quiet'] ?? '') === '1') {
+        $extra = trim(($mailed ? 'The applicant was emailed that their interview was cancelled.' : '') . ($mailFail ? ' The applicant could not be emailed about the cancelled interview, so please contact them yourself.' : ''));
+        json_out(['ok' => true, 'count' => $n, 'blocked' => count($blocked), 'message' => $msg, 'extra' => $extra, 'warn' => $mailFail > 0]);
+    }
     flash($n === 0 && $blocked || $mailFail ? 'warning' : 'success', $msg);
     json_out(['ok' => true, 'count' => $n, 'blocked' => count($blocked)]);
 }

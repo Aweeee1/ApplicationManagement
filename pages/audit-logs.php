@@ -52,7 +52,7 @@ include __DIR__ . '/../components/header.php';
   <thead><tr><th>Time</th><th>User</th><th>Action</th><th class="d-none d-md-table-cell">Details</th><th class="d-none d-lg-table-cell">IP</th></tr></thead>
   <tbody>
   <?php foreach ($logs as $l): $ts = strtotime($l['created_at']); ?>
-    <tr><td class="num"><?= e(date('j M Y', $ts)) ?><small><?= e(date('g:i:s a', $ts)) ?></small></td><td class="fw-semibold"><?= e($l['user_name']) ?></td>
+    <tr><td class="num"><?= e(fmt_date($ts)) ?><small><?= e(date('g:i:s A', $ts)) ?></small></td><td class="fw-semibold"><?= e($l['user_name']) ?></td>
       <td><span class="log-ico"><i class="bi bi-<?= $logIcon($l['action']) ?>"></i></span><a class="log-act" href="<?= url('pages/audit-logs.php?action=' . urlencode($l['action'])) ?>"><?= e($l['action']) ?></a><small class="d-md-none"><?= e($l['details']) ?></small></td>
       <td class="d-none d-md-table-cell"><?= e($l['details']) ?></td><td class="d-none d-lg-table-cell num small text-body-secondary"><?= e($l['ip']) ?></td></tr>
   <?php endforeach; ?>

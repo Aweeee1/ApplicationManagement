@@ -32,7 +32,7 @@
 /* ---- Applications by stage ---- */
 .db-share { display: flex; gap: 2px; height: .5rem; margin: 0 1.25rem .9rem; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--d-text) 8%, transparent); }
 .db-share span { min-width: 4px; background: var(--c); }
-.db-stage-groups { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); border-top: 1px solid var(--d-line); }
+.db-stage-groups { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--d-line); }   /* both groups have four stages */
 .db-stage-group { min-width: 0; padding: .8rem 1rem 1rem; }
 .db-stage-group + .db-stage-group { border-left: 1px solid var(--d-line); }
 .db-stage-group h3 { margin: 0 0 .5rem .25rem; font-size: .88rem; font-weight: 600; color: var(--d-mute); }
@@ -99,4 +99,36 @@
   .db-new { width: 100%; justify-content: center; }
   .db-row-side small { display: none; }
 }
+/* Beside the sidebar the page is about 250px narrower, so the stage groups stack a little sooner */
+@media (min-width: 1200px) and (max-width: 1439.98px) {
+  body.has-side .db-stage-groups { grid-template-columns: minmax(0, 1fr); }
+  body.has-side .db-stage-group + .db-stage-group { border-left: 0; border-top: 1px solid var(--d-line); }
+}
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  html:not(.side-mini) body.has-side .db-grid.with-activity { grid-template-columns: minmax(0, 1fr); }
+  html:not(.side-mini) body.has-side .db-grid.with-activity > :last-child { grid-column: auto; }
+}
 @media (prefers-reduced-motion: reduce) { .db-stage, .db-row { transition: none; } }
+
+/* ---- Needs your attention ---- */
+.db-attn { margin-bottom: calc(1.25rem * var(--sp, 1)); }
+.db-attn .db-card-head h2 { display: flex; align-items: center; gap: .5rem; }
+.db-attn .db-card-head h2 .bi { color: var(--t-wait, #b45309); }
+.db-attn-list { list-style: none; margin: 0; padding: 0 0 .35rem; }
+.db-attn-list > li + li { border-top: 1px solid color-mix(in srgb, var(--d-line) 70%, transparent); }
+.db-attn-row { --tone: var(--t-info, #2563eb); display: flex; align-items: center; gap: .85rem; padding: .7rem 1.25rem; color: var(--d-text); transition: background .15s; }
+.db-attn-row.tone-wait { --tone: var(--t-wait, #b45309); }
+.db-attn-row.tone-stop { --tone: var(--t-stop, #dc2626); }
+.db-attn-row:hover { color: var(--d-text); background: color-mix(in srgb, var(--tone) 8%, transparent); }
+.db-attn-row:focus-visible { outline: 3px solid var(--d-acc); outline-offset: -3px; }
+.db-attn-ico { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 10px; display: grid; place-items: center; color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, transparent); }
+.db-attn-text { flex: 1 1 auto; min-width: 0; font-size: .95rem; }
+.db-attn-text strong { font-variant-numeric: tabular-nums; }
+.db-attn-act { flex: none; font-size: .85rem; font-weight: 600; color: var(--tone); white-space: nowrap; }
+.db-allclear { display: flex; align-items: center; gap: .5rem; margin: 0 0 calc(1rem * var(--sp, 1)); padding: .6rem 1rem; border-radius: 10px; font-size: .92rem; font-weight: 500;
+  color: var(--t-go, #15803d); background: color-mix(in srgb, var(--t-go, #15803d) 9%, transparent); }
+[data-bs-theme="dark"] .db-attn-row.tone-wait { --tone: #fbbf24; }
+[data-bs-theme="dark"] .db-attn-row.tone-stop { --tone: #f87171; }
+[data-bs-theme="dark"] .db-attn-row.tone-info { --tone: #60a5fa; }
+[data-bs-theme="dark"] .db-allclear { color: #4ade80; }
+@media (max-width: 575.98px) { .db-attn-act { font-size: 0; } .db-attn-act .bi { font-size: .9rem; } }

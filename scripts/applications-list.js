@@ -196,7 +196,7 @@
       if (ctrl) ctrl.abort();
       ctrl = new AbortController();
       document.documentElement.classList.add('is-navigating');
-      table.setAttribute('aria-busy', 'true');
+      const busyT = setTimeout(() => table.setAttribute('aria-busy', 'true'), 150);   // placeholders only if it takes a moment
       try {
         const res = await fetch(url, { credentials: 'same-origin', signal: ctrl.signal, headers: { 'X-Requested-With': 'fetch' } });
         if (res.redirected && /login\.php/.test(res.url)) { location.href = res.url; return; }
@@ -219,6 +219,7 @@
         if (e.name !== 'AbortError') location.href = url;
       } finally {
         document.documentElement.classList.remove('is-navigating');
+        clearTimeout(busyT);
         table.removeAttribute('aria-busy');
       }
     };
@@ -239,6 +240,42 @@
       load(location.pathname + '?' + p.toString(), 'push', true);
     });
     addEventListener('popstate', () => load(location.pathname + location.search, 'none'));
+
+    // ---------- Change status straight from the list (the menu on each status badge) ----------
+    // Moves that need more details (an interview date) open the Edit window with that status chosen.
+    document.addEventListener('click', async ev => {
+      const b = ev.target.closest('.js-quick-status');
+      if (!b || !bar) return;
+      const tr = b.closest('tr');
+      if (b.dataset.edit) {
+        const edit = tr && tr.querySelector('[data-bs-target="#appModal"][data-json]');
+        const appModal = document.getElementById('appModal');
+        if (!edit || !appModal) return;
+        appModal.addEventListener('shown.bs.modal', () => {
+          const sel = appModal.querySelector('select[name="status"]');
+          if (sel) { sel.value = b.dataset.to; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        }, { once: true });
+        edit.click();
+        return;
+      }
+      const name = tr ? (tr.querySelector('.name-link')?.textContent || '').trim() : '';
+      b.disabled = true;
+      try {
+        const res = await fetch(bar.dataset.api, { method: 'POST', credentials: 'same-origin',
+          body: new URLSearchParams({ csrf: bar.dataset.csrf, action: 'bulk_status', ids: b.dataset.id, status: b.dataset.to, status_note: 'Changed from the applications list', quiet: '1' }) });
+        if (res.status === 401) { location.href = (document.body.dataset.base || '') + '/auth/login.php'; return; }
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          await load(location.pathname + location.search, 'none');   // the row shows its new status
+          if (window.appToast) appToast(data.count ? (name ? name + ' is now ' : 'Now ') + b.dataset.to + '.' + (data.extra ? ' ' + data.extra : '') : (data.message || 'Nothing was changed.'), data.count ? (data.warn ? 'warning' : 'success') : 'warning');
+          return;
+        }
+        if (window.appToast) appToast(data.message || 'Could not change the status. Please try again.', 'danger');
+      } catch (e) {
+        if (window.appToast) appToast('Could not reach the server. Check your connection and try again.', 'danger');
+      }
+      b.disabled = false;
+    });
     lastUrl = urlFor();
     q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 400); });
     q.addEventListener('search', () => { clearTimeout(timer); run(); });   // the little x in the search box

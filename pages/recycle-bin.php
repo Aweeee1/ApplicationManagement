@@ -40,7 +40,7 @@ if ($ready[$tab]) {
     $rows = $pdo->query($sql . ' ORDER BY x.deleted_at DESC, x.id DESC OFFSET ' . $offset . ' ROWS FETCH NEXT ' . $per . ' ROWS ONLY')->fetchAll();
 }
 $total = array_sum($counts);
-$day = fn($d) => $d ? date('j M Y, g:i A', strtotime((string)$d)) : '';
+$day = fn($d) => fmt_datetime($d);
 $kind = ['applications' => 'application', 'users' => 'user', 'jobs' => 'role'][$tab];
 $api = url('api/recycle.php');
 $title = 'Archive';

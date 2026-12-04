@@ -137,7 +137,7 @@ include __DIR__ . '/../components/header.php';
             <td class="d-none d-md-table-cell"><?= e($u['email']) ?></td>
             <td><?= badge($u['role']) ?></td>
             <td><?= badge($u['status']) ?></td>
-            <td class="d-none d-lg-table-cell num small text-body-secondary"><?= e(substr((string)$u['created_at'], 0, 10)) ?></td>
+            <td class="d-none d-lg-table-cell num small text-body-secondary"><?= e(fmt_date($u['created_at'])) ?></td>
             <td class="text-end text-nowrap">
               <?php if (can_manage_role($u['role'])): ?>
               <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#userModal" data-json="<?= e(json_encode($u, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP)) ?>">

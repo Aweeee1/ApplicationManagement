@@ -112,7 +112,7 @@ $badges = [
     'expired' => ['warning',   'clock-history', 'Expired'],
     'deleted' => ['light',     'trash3',        'Deleted'],
 ];
-$day = fn($v) => $v ? date('j M Y', strtotime((string)$v)) : '';
+$day = fn($v) => fmt_date($v);
 
 $title = 'Jobs';
 $bodyClass = 'admin-page';

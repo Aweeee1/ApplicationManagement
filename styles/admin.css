@@ -776,10 +776,12 @@ tr.row-picked > td { background: color-mix(in srgb, var(--d-acc) 10%, transparen
 .sk-out { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
 .sk-key { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1rem; letter-spacing: .06em; color: var(--d-text); background: color-mix(in srgb, var(--d-text) 6%, transparent); padding: .2rem .5rem; border-radius: 6px; }
 
-/* ===== Phones: list tables become stacked cards (tables marked .stack-sm) =====
+/* ===== Narrow lists (phones, tablets, beside the sidebar): tables marked .stack-sm become stacked cards =====
    Row 1: [checkbox] name ......... actions
    Then the other visible cells (status, role, ...) under the name. .act-below puts the actions on their own last line. */
-@media (max-width: 767.98px) {
+/* The switch depends on how wide the list's own box is (not the window), so it also works beside the sidebar. */
+.table-responsive:has(> .dtable.stack-sm) { container: dt / inline-size; }
+@container dt (max-width: 820px) {
   .dtable.stack-sm { min-width: 0; }
   .dtable.stack-sm thead { display: none; }
   .dtable.stack-sm, .dtable.stack-sm tbody { display: block; width: 100%; }
@@ -791,6 +793,8 @@ tr.row-picked > td { background: color-mix(in srgb, var(--d-acc) 10%, transparen
   .dtable.stack-sm tbody tr:last-child { border-bottom: 0; }
   .dtable.stack-sm tbody td { display: block; padding: 0; border: 0; min-width: 0; background: transparent; box-shadow: none; text-align: left; }
   .dtable.stack-sm tbody td.d-none { display: none !important; }
+  .dtable.stack-sm tbody td.d-lg-table-cell, .dtable.stack-sm tbody td.d-xl-table-cell { display: none !important; }   /* extras (email, date) stay in the details */
+  @media (min-width: 768px) { .dtable.stack-sm tbody td.d-md-table-cell { display: block !important; } }   /* the role line, on tablets */
   .dtable.stack-sm tbody td[colspan] { grid-column: 1 / -1; }
   /* checkbox: first column, beside the name */
   .dtable.stack-sm tbody td.sel-cell { grid-column: 1; grid-row: 1; align-self: center; }
@@ -811,8 +815,8 @@ tr.row-picked > td { background: color-mix(in srgb, var(--d-acc) 10%, transparen
   .dtable.stack-sm .badge { white-space: normal; text-align: left; }
   .dtable.stack-sm .row-actions { width: auto; }
   .dtable.stack-sm .cell-who .name { overflow-wrap: anywhere; }
-  .table-responsive:has(> .dtable.stack-sm) { overflow-x: visible; }
 }
+@media (max-width: 767.98px) { .table-responsive:has(> .dtable.stack-sm) { overflow-x: visible; } }
 
 /* Phones: the five progress steps stay on one line (smaller labels) instead of breaking into 3 + 2 */
 @media (max-width: 575.98px) {
@@ -896,3 +900,56 @@ body.admin-page { --c-withdrawn: #78716c; }
 .admin-page .badge.src-web { --b: var(--d-mute); }
 .admin-page .badge.src-walkin { --b: #0f766e; }
 [data-bs-theme="dark"] .admin-page .badge.src-walkin { --b: #2dd4bf; }
+
+/* Phones: long words in list cells (email addresses, file names) break instead of pushing the table wider than the screen */
+@media (max-width: 767.98px) {
+  .dtable td small, .dtable td .log-act, .dtable td .text-break-sm { overflow-wrap: anywhere; word-break: normal; }
+  .dtable.compact td { padding-left: .55rem; padding-right: .55rem; }
+}
+/* Long badges in pop-ups (for example "Walk-in, entered by …") wrap instead of running past the edge */
+.admin-page .modal-body .badge { white-space: normal; max-width: 100%; text-align: left; line-height: 1.35; }
+
+/* Lists that are wide enough for a table but not for every column: the extra columns (contact, date added) step back first */
+@container dt (max-width: 1150px) {
+  .dtable.stack-sm th.d-lg-table-cell, .dtable.stack-sm td.d-lg-table-cell { display: none !important; }
+}
+
+/* ===== Applicant details as a side panel (slides in from the right; the list stays in view) ===== */
+.admin-page .dp-drawer .modal-dialog {
+  position: fixed; top: 0; right: 0; bottom: 0; margin: 0; width: min(680px, 100%); max-width: none; height: 100%; max-height: none;
+  transform: translateX(100%); transition: transform .28s cubic-bezier(.2,.7,.2,1);
+}
+.admin-page .dp-drawer.show .modal-dialog { transform: none; }
+.admin-page .dp-drawer .modal-content { height: 100%; max-height: none; border: 0; border-left: 1px solid var(--d-line); border-radius: 0; box-shadow: -18px 0 48px rgba(15, 23, 42, .18); }
+.admin-page .dp-drawer .modal-body { overflow-y: auto; }
+body.admin-page:has(.dp-drawer.show) .modal-backdrop.show { opacity: .18; }
+@media (prefers-reduced-motion: reduce) { .admin-page .dp-drawer .modal-dialog { transition: none; } }
+html[data-motion="1"] .admin-page .dp-drawer .modal-dialog { transition: none; }
+.dp-nav { display: flex; align-items: center; gap: .25rem; flex: none; margin-left: .75rem; }
+.dp-nav .btn-close { margin: 0 0 0 .35rem; }
+.dp-nav-btn { display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1px solid var(--d-line); border-radius: 8px; background: transparent; color: var(--d-text); }
+.dp-nav-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--d-acc) 12%, transparent); }
+.dp-nav-btn:disabled { opacity: .35; }
+.dp-nav-btn:focus-visible { outline: 2px solid var(--d-acc); outline-offset: 2px; }
+.dp-pos { min-width: 4.2rem; text-align: center; font-size: .8rem; color: var(--d-mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dtable tbody tr.row-current > td { background: color-mix(in srgb, var(--d-acc) 12%, transparent) !important; }
+.dtable tbody tr.row-current > td:first-child { box-shadow: inset 3px 0 0 var(--d-acc); }
+@media (max-width: 575.98px) { .dp-pos { display: none; } .dp-nav { margin-left: .4rem; } }
+
+/* ===== Quick status change from the list ===== */
+.qs-btn { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .25rem .15rem 0; border: 0; border-radius: 99px; background: transparent; cursor: pointer; }
+.qs-btn .qs-caret { font-size: .68rem; color: var(--d-mute); transition: transform .15s; }
+.qs-btn:hover .badge { filter: brightness(.96); box-shadow: 0 0 0 2px color-mix(in srgb, var(--b) 25%, transparent); }
+.qs-btn[aria-expanded="true"] .qs-caret { transform: rotate(180deg); }
+.qs-btn:focus-visible { outline: 2px solid var(--d-acc); outline-offset: 2px; }
+.qs-menu { min-width: 15rem; }
+.qs-menu .dropdown-header { font-size: .75rem; font-weight: 600; color: var(--d-mute); }
+.qs-menu .dropdown-item { display: flex; align-items: center; gap: .55rem; }
+.qs-menu .dropdown-item .dot { width: .55rem; height: .55rem; }
+.qs-menu .dropdown-item .hint { margin-left: auto; font-size: .75rem; color: var(--d-mute); }
+.st-withdrawn .dot, .dot.st-withdrawn { --c: var(--c-withdrawn); }
+
+/* ===== Accessibility: badge text contrast in light mode =====
+   Yellow, orange and cyan badge text was 3.5–4.1:1 on its tint; mixing in more of the text colour brings every
+   status badge to at least 4.5:1 while keeping its colour. */
+html:not([data-bs-theme="dark"]) .admin-page .badge { color: color-mix(in srgb, var(--b) 58%, var(--d-text)) !important; }

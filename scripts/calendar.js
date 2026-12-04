@@ -144,3 +144,99 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 })();
+
+// ---------- Week view: a line at the current time ----------
+(() => {
+  const col = document.querySelector('.wk-col.today');
+  const grid = document.querySelector('.cal-week');
+  if (!col || !grid) return;
+  const line = document.createElement('div'); line.className = 'wk-now'; line.setAttribute('aria-hidden', 'true');
+  col.append(line);
+  const place = () => {
+    const h0 = Number(getComputedStyle(grid).getPropertyValue('--h0')) || 8;
+    const hours = Number(getComputedStyle(grid).getPropertyValue('--hours')) || 10;
+    const now = new Date(), mins = now.getHours() * 60 + now.getMinutes() - h0 * 60;
+    line.hidden = mins < 0 || mins > hours * 60;
+    line.style.top = (mins / 60 * (col.clientHeight / hours)) + 'px';
+  };
+  place(); setInterval(place, 60000);
+})();
+
+// ---------- Drag an interview to reschedule it ----------
+// Month: drop on another day (same time). Week: drop on a day at a time (snaps to 15 minutes).
+// Nothing is saved here: the Reschedule window opens with the new time filled in, to check and save.
+(() => {
+  const page = document.getElementById('calPage');
+  if (!page || !window.matchMedia('(hover: hover)').matches) return;
+  const pad = n => String(n).padStart(2, '0');
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const label = at => { const d = new Date(at), h = d.getHours(); return DAY[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() + ', ' + ((h % 12) || 12) + ':' + pad(d.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM'); };
+  const timeOnly = mins => { const h = Math.floor(mins / 60), m = mins % 60; return ((h % 12) || 12) + ':' + pad(m) + ' ' + (h < 12 || h === 24 ? 'AM' : 'PM'); };
+  const nowLocal = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const grid = document.querySelector('.cal-week');
+  let drag = null, ghost = null, last = null;
+
+  const clear = () => {
+    document.querySelectorAll('.drop-ok, .drop-no').forEach(el => el.classList.remove('drop-ok', 'drop-no'));
+    if (ghost) { ghost.remove(); ghost = null; }
+  };
+  // Where a drop at this point would put the interview, or null.
+  const target = e => {
+    const cell = e.target.closest('.cal-day[data-date], .wk-col[data-date]');
+    if (!cell || !drag) return null;
+    let mins = Number(drag.at.slice(11, 13)) * 60 + Number(drag.at.slice(14, 16));
+    if (cell.classList.contains('wk-col')) {
+      const h0 = Number(getComputedStyle(grid).getPropertyValue('--h0')) || 8;
+      const hours = Number(getComputedStyle(grid).getPropertyValue('--hours')) || 10;
+      const y = e.clientY - cell.getBoundingClientRect().top;
+      mins = h0 * 60 + Math.round(y / (cell.clientHeight / hours) * 60 / 15) * 15;
+      mins = Math.max(0, Math.min(24 * 60 - 15, mins));
+    }
+    const at = cell.dataset.date + 'T' + pad(Math.floor(mins / 60)) + ':' + pad(mins % 60);
+    return { cell, at, mins, ok: at > nowLocal() };
+  };
+
+  page.addEventListener('dragstart', e => {
+    const b = e.target.closest('.cal-ev[draggable="true"]');
+    if (!b) return;
+    try { drag = JSON.parse(b.dataset.ev); } catch (err) { drag = null; return; }
+    b.classList.add('dragging');
+    page.classList.add('cal-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', drag.name);
+  });
+  page.addEventListener('dragend', e => {
+    e.target.closest('.cal-ev')?.classList.remove('dragging');
+    page.classList.remove('cal-dragging');
+    clear(); drag = null; last = null;
+  });
+  page.addEventListener('dragover', e => {
+    const t = target(e);
+    if (!t) return;
+    if (t.ok) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+    if (last !== t.cell) { clear(); last = t.cell; }
+    t.cell.classList.add(t.ok ? 'drop-ok' : 'drop-no');
+    if (t.cell.classList.contains('wk-col')) {
+      if (!ghost) { ghost = document.createElement('div'); ghost.className = 'wk-ghost'; ghost.setAttribute('aria-hidden', 'true'); t.cell.append(ghost); }
+      const h0 = Number(getComputedStyle(grid).getPropertyValue('--h0')) || 8, hours = Number(getComputedStyle(grid).getPropertyValue('--hours')) || 10, px = t.cell.clientHeight / hours;
+      ghost.style.top = ((t.mins - h0 * 60) / 60 * px) + 'px';
+      ghost.style.height = Math.max(24, (drag.minutes || 30) / 60 * px - 3) + 'px';
+      ghost.textContent = t.ok ? timeOnly(t.mins) : 'In the past';
+    }
+  });
+  page.addEventListener('drop', e => {
+    const t = target(e);
+    if (!t || !t.ok) return;
+    e.preventDefault();
+    const ev = drag;
+    clear();
+    if (t.at === ev.at) return;   // dropped where it already was
+    if (!window.openReschedule) return;
+    window.openReschedule({
+      app: ev.app, name: ev.name, role: ev.role, at: t.at, duration: ev.minutes, mode: ev.mode_key, where: ev.where,
+      who_id: ev.who_id, who_name: ev.who, when: ev.when_short,
+      note: 'New time from dragging: ' + label(t.at) + '. Check it, add a reason if you like, then save.'
+    });
+  });
+})();

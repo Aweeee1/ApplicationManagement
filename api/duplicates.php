@@ -12,5 +12,5 @@ json_out(['ok' => true, 'matches' => array_map(fn($r) => [
     'status' => $r['status'],
     'match'  => $r['match'],
     'source' => $r['source'] === 'public' ? 'the careers page' : 'staff',
-    'added'  => date('M j, Y', strtotime((string)$r['created_at'])),
+    'added'  => fmt_date($r['created_at']),
 ], $rows)]);

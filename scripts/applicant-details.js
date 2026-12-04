@@ -11,10 +11,18 @@
   let afterClose = null;   // what to open once this window has finished closing (Edit or CV preview)
 
   const parse = v => new Date(String(v).replace(' ', 'T'));
+  // Same date style as the rest of the system: "4 Dec 2026, 9:55 AM" (with weekday: "Sun, 6 Dec 2026, 12:00 PM").
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const fmt = (d, opt = {}) => {
+    const h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+    const date = d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear();
+    return (opt.weekday ? DAY[d.getDay()] + ', ' : '') + date + (opt.time === false ? '' : ', ' + ((h % 12) || 12) + ':' + m + ' ' + (h < 12 ? 'AM' : 'PM'));
+  };
   const when = v => {
     if (!v) return '';
     const d = parse(v);
-    return isNaN(d) ? String(v) : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    return isNaN(d) ? String(v) : fmt(d);
   };
   const ago = v => {
     const d = parse(v);
@@ -418,7 +426,7 @@
       let whereNode = a.interview_where || '';
       if (/^https?:\/\//i.test(whereNode)) { whereNode = link(whereNode, whereNode); whereNode.target = '_blank'; whereNode.rel = 'noopener'; }
       const startD = parse(a.interview_at);
-      const whenText = isNaN(startD) ? a.interview_at : startD.toLocaleString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const whenText = isNaN(startD) ? a.interview_at : fmt(startD, { weekday: true });
       const ivCard = card('Interview', 'calendar-event', [
         ['When', el('span', '', whenText + (inTime(a.interview_at) ? ' · ' + inTime(a.interview_at) : ''))],
         ['Length', a.interview_duration ? a.interview_duration + ' minutes' : ''],
@@ -433,7 +441,7 @@
       rs.dataset.reschedule = JSON.stringify({
         app: a.id, name: a.applicant_name, role: a.position, at: String(a.interview_at).replace(' ', 'T').slice(0, 16),
         duration: a.interview_duration, mode: a.interview_mode, where: a.interview_where || '', who_id: a.interviewer_id || '', who_name: a.interviewer_name || '',
-        when: isNaN(startD) ? a.interview_at : startD.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+        when: isNaN(startD) ? a.interview_at : fmt(startD, { weekday: true })
       });
       ivCard.querySelector('.dp-card-title').append(rs);
       grid.append(ivCard);
@@ -513,6 +521,37 @@
       a.self_updated_at ? ['Edited by applicant', when2(a.self_updated_at)] : null,
       a.source === 'public' && a.secret_expires_at ? ['Applicant can edit', open ? 'Until ' + when(a.secret_expires_at) : 'No (secret key expired ' + when(a.secret_expires_at) + ')'] : null
     ], 'dp-wide'));
+  });
+
+  // ---- Side panel: move to the previous / next applicant in the list (buttons, or the ↑ and ↓ keys) ----
+  const listRows = () => Array.from(document.querySelectorAll('table.dtable tbody tr')).filter(tr => tr.querySelector('[data-bs-target="#appModal"][data-json]') && tr.offsetParent !== null);
+  const markRow = () => {
+    document.querySelectorAll('tr.row-current').forEach(tr => tr.classList.remove('row-current'));
+    const rows = listRows(), i = rows.indexOf(row);
+    if (row) { row.classList.add('row-current'); row.scrollIntoView({ block: 'nearest' }); }
+    $('dPrev').disabled = i <= 0;
+    $('dNext').disabled = i < 0 || i >= rows.length - 1;
+    $('dPos').textContent = i >= 0 ? (i + 1) + ' of ' + rows.length : '';
+  };
+  const goTo = step => {
+    const rows = listRows(), i = rows.indexOf(row), next = rows[i + step];
+    if (!next) return;
+    // Re-run the same filling-in as when the panel opens, for the other row.
+    const ev = new Event('show.bs.modal');
+    Object.defineProperty(ev, 'relatedTarget', { value: next.querySelector('.name-link') || next.querySelector('[data-bs-target="#appModal"]') });
+    modal.dispatchEvent(ev);
+    modal.querySelector('.modal-body')?.scrollTo(0, 0);
+    markRow();
+  };
+  $('dPrev').addEventListener('click', () => goTo(-1));
+  $('dNext').addEventListener('click', () => goTo(1));
+  modal.addEventListener('shown.bs.modal', markRow);
+  modal.addEventListener('hide.bs.modal', () => document.querySelectorAll('tr.row-current').forEach(tr => tr.classList.remove('row-current')));
+  modal.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input, textarea, select, [contenteditable="true"], .dropdown-menu')) return;
+    e.preventDefault();
+    goTo(e.key === 'ArrowUp' ? -1 : 1);
   });
 
   $('dEdit').addEventListener('click', () => {

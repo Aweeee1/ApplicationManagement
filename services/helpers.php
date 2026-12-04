@@ -15,6 +15,18 @@ function redirect(string $to) { header('Location: ' . $to); exit; }
 function flash(string $type, string $msg): void { $_SESSION['flash'] = [$type, $msg]; }
 function csrf(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(16)); }
 function csrf_ok(): bool { return hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? ''); }
+// ---------------------------------------------------------------- dates
+// One date style across the whole system: "4 Dec 2026", "4 Dec 2026, 9:55 AM" and "9:55 AM".
+// Accepts a database value ("2026-12-04 09:55:00"), a timestamp, or null (gives '').
+function fmt_ts($v): ?int {
+    if ($v === null || $v === '') return null;
+    $t = is_int($v) ? $v : strtotime((string)$v);
+    return $t ?: null;
+}
+function fmt_date($v): string     { $t = fmt_ts($v); return $t ? date('j M Y', $t) : ''; }
+function fmt_datetime($v): string { $t = fmt_ts($v); return $t ? date('j M Y, g:i A', $t) : ''; }
+function fmt_time($v): string     { $t = fmt_ts($v); return $t ? date('g:i A', $t) : ''; }
+
 function json_out(array $data, int $code = 200) {
     // Never answer while a transaction is still open: whatever it started is undone, so nothing is half-saved.
     if (!empty($GLOBALS['db_tx_open'])) { try { $p = db(); if ($p->inTransaction()) $p->rollBack(); } catch (Throwable $e) {} $GLOBALS['db_tx_open'] = false; }

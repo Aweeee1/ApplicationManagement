@@ -53,8 +53,10 @@ if ($status) { $where[] = 'status = ?'; $params[] = $status; }
 if ($source) { $where[] = 'source = ?'; $params[] = $source; }
 if ($position !== '') { $where[] = 'position = ?'; $params[] = $position; }
 // Quick view: applicants with an interview in the next 7 days (needs the interviews table).
-$iv = (($_GET['iv'] ?? '') === 'week' && tbl_ready('apptrack_interviews')) ? 'week' : '';
+$iv = (in_array($_GET['iv'] ?? '', ['week', 'past'], true) && tbl_ready('apptrack_interviews')) ? $_GET['iv'] : '';
 if ($iv === 'week') $where[] = "id IN (SELECT application_id FROM dbo.apptrack_interviews WHERE [status] = 'scheduled' AND scheduled_at >= CAST(SYSDATETIME() AS date) AND scheduled_at < DATEADD(DAY, 7, CAST(SYSDATETIME() AS date)))";
+// Quick view: an interview time has passed but nobody has recorded how it went (still "scheduled").
+if ($iv === 'past') $where[] = "id IN (SELECT application_id FROM dbo.apptrack_interviews WHERE [status] = 'scheduled' AND DATEADD(MINUTE, duration_minutes, scheduled_at) < SYSDATETIME())";
 // Quick view: applications that share an email or phone number with another one for the same position.
 $dup = ($_GET['dup'] ?? '') === '1' ? '1' : '';
 if ($dup) $where[] = "id IN (SELECT a2.id FROM dbo.apptrack_applications a2 JOIN dbo.apptrack_applications b2 ON b2.id <> a2.id AND b2.position = a2.position"
@@ -117,6 +119,7 @@ $offset = ($pageNo - 1) * $per;
 $st = db()->prepare('SELECT id, applicant_name, last_name, first_name, middle_initial, email, phone, position, status, notes, source, cv_file, cv_name, self_updated_at, secret_expires_at, created_by, created_at, updated_at' . ($ownerOn ? ', assigned_to' : '') . ' FROM dbo.apptrack_applications' . $whereSql . ' ORDER BY ' . $orderSql . " OFFSET $offset ROWS FETCH NEXT $per ROWS ONLY");
 $st->execute($params);
 $rows = $st->fetchAll();
+$canDecide = can('applications.decide');   // Shortlisted, Accepted and Rejected (quick status menu)
 $dupMap = dup_counts(array_map(fn($r0) => (int)$r0['id'], $rows));
 $creatorIds = array_values(array_unique(array_filter(array_map(fn($r0) => (int)$r0['created_by'], $rows))));
 $creators = [];
@@ -226,7 +229,7 @@ $api = url('api/applications.php');
   </nav>
   <div class="quick-views" aria-label="Quick views">
     <?php if ($ownerOn): ?><a class="chip <?= $owner === 'me' ? 'on' : '' ?>" href="<?= e($link(['owner' => $owner === 'me' ? null : 'me', 'page' => null])) ?>" <?= $owner === 'me' ? 'aria-current="true"' : '' ?>><i class="bi bi-person-check" aria-hidden="true"></i> My applications <b><?= $myCount ?></b></a><?php endif; ?>
-    <?php if (tbl_ready('apptrack_interviews')): ?><a class="chip <?= $iv === 'week' ? 'on' : '' ?>" href="<?= e($link(['iv' => $iv === 'week' ? null : 'week', 'page' => null])) ?>" <?= $iv === 'week' ? 'aria-current="true"' : '' ?>><i class="bi bi-calendar-week" aria-hidden="true"></i> Interviews in the next 7 days</a><?php endif; ?>
+    <?php if (tbl_ready('apptrack_interviews')): ?><a class="chip <?= $iv === 'week' ? 'on' : '' ?>" href="<?= e($link(['iv' => $iv === 'week' ? null : 'week', 'page' => null])) ?>" <?= $iv === 'week' ? 'aria-current="true"' : '' ?>><i class="bi bi-calendar-week" aria-hidden="true"></i> Interviews in the next 7 days</a><a class="chip <?= $iv === 'past' ? 'on' : '' ?>" href="<?= e($link(['iv' => $iv === 'past' ? null : 'past', 'page' => null])) ?>" <?= $iv === 'past' ? 'aria-current="true"' : '' ?>><i class="bi bi-calendar-x" aria-hidden="true"></i> Interviews with no result yet</a><?php endif; ?>
     <a class="chip <?= $dup ? 'on' : '' ?>" href="<?= e($link(['dup' => $dup ? null : '1', 'page' => null])) ?>" <?= $dup ? 'aria-current="true"' : '' ?>><i class="bi bi-people" aria-hidden="true"></i> Possible duplicates</a>
   </div>
 
@@ -238,7 +241,7 @@ $api = url('api/applications.php');
     if ($source) $pills[] = [$source === 'public' ? 'From the careers page' : 'Walk-in (added by staff)', ['source' => null]];
     if ($owner === 'none') $pills[] = ['No owner yet', ['owner' => null]];
     elseif ($owner !== '' && $owner !== 'me') $pills[] = ['Owner: ' . ($owners[(int)$owner] ?? ''), ['owner' => null]];
-    if ($from || $to) $pills[] = ['Applied ' . ($from && $to ? date('M j, Y', strtotime($from)) . ' to ' . date('M j, Y', strtotime($to)) : ($from ? 'since ' . date('M j, Y', strtotime($from)) : 'up to ' . date('M j, Y', strtotime($to)))), ['from' => null, 'to' => null]];
+    if ($from || $to) $pills[] = ['Applied ' . ($from && $to ? fmt_date($from) . ' to ' . fmt_date($to) : ($from ? 'since ' . fmt_date($from) : 'up to ' . fmt_date($to))), ['from' => null, 'to' => null]];
   ?>
   <?php if ($pills): ?>
   <div class="af-pills" aria-label="Active filters">
@@ -273,8 +276,13 @@ $api = url('api/applications.php');
       <td><div class="cell-who"><span class="av st-<?= status_slug($r['status']) ?>"><?= e(strtoupper(mb_substr(trim($r['applicant_name']) ?: '?', 0, 1))) ?></span><div class="min-w-0"><button type="button" class="name name-link" data-bs-toggle="modal" data-bs-target="#detailModal" title="View all details" aria-label="View details for <?= e($r['applicant_name']) ?>"><?= e($r['applicant_name']) ?></button><?php if ($r['source'] === 'public'): ?> <span class="badge src-badge src-web" title="Applied online on the careers page"><i class="bi bi-globe2 me-1" aria-hidden="true"></i>Web</span><?php else: $wkBy = $r['created_by_name'] ? $r['created_by_name'] . ($r['created_by_role'] ? ' (' . $r['created_by_role'] . ')' : '') : ''; ?> <span class="badge src-badge src-walkin" title="Walk-in applicant, entered by <?= e($wkBy ?: 'a staff member') ?>"><i class="bi bi-person-walking me-1" aria-hidden="true"></i>Walk-in<?= $r['created_by_role'] ? ' · ' . e($r['created_by_role']) : '' ?></span><span class="visually-hidden">, entered by <?= e($wkBy ?: 'a staff member') ?></span><?php endif; ?><?php if (!empty($dupMap[(int)$r['id']])): ?> <a class="badge text-bg-warning text-decoration-none" href="<?= e($link(['q' => $r['email'], 'status' => null, 'source' => null, 'position' => $r['position'], 'iv' => null, 'dup' => null, 'page' => null])) ?>" title="<?= (int)$dupMap[(int)$r['id']] ?> other application<?= $dupMap[(int)$r['id']] === 1 ? '' : 's' ?> for this position with the same email or phone. Click to see them."><i class="bi bi-people-fill me-1" aria-hidden="true"></i>Possible duplicate</a><?php endif; ?><?= !empty($r['self_updated_at']) ? ' <span class="badge text-bg-info" title="The applicant updated their own details on ' . e($r['self_updated_at']) . '"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Edited by applicant</span>' : '' ?><small class="d-md-none"><?= e($r['position']) ?></small></div></div></td>
       <td class="d-none d-md-table-cell"><?= e($r['position']) ?><?php if ($ownerOn): ?><small class="owner-line<?= !empty($r['assigned_to']) && (int)$r['assigned_to'] === $myId ? ' is-me' : '' ?>"><i class="bi bi-person" aria-hidden="true"></i> <?= !empty($r['assigned_to']) ? ((int)$r['assigned_to'] === $myId ? 'You' : e($r['owner_name'])) : '<span class="text-body-secondary">No owner</span>' ?></small><?php endif; ?></td>
       <td class="d-none d-lg-table-cell"><?= e($r['email']) ?><small><?= e($r['phone']) ?></small></td>
-      <td><?= badge($r['status']) ?><?php if (!empty($r['interview_at'])): ?><small class="iv-when" title="Interview date and time"><i class="bi bi-calendar-event" aria-hidden="true"></i> <?= e(date('M j, g:i A', strtotime($r['interview_at']))) ?></small><?php endif; ?></td>
-      <td class="d-none d-lg-table-cell num small text-body-secondary"><?= e(substr($r['created_at'], 0, 10)) ?></td>
+      <td><?php $qs = array_values(array_filter(status_next($r['status']), fn($to) => $to !== $r['status'] && ($canDecide || !in_array($to, ['Shortlisted', 'Accepted', 'Rejected'], true)))); ?>
+        <?php if ($qs): ?><div class="dropdown d-inline-block qs"><button type="button" class="qs-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Status: <?= e($r['status']) ?>. Change status of <?= e($r['applicant_name']) ?>" title="Change status"><?= badge($r['status']) ?><i class="bi bi-chevron-down qs-caret" aria-hidden="true"></i></button>
+          <ul class="dropdown-menu qs-menu"><li><h3 class="dropdown-header">Move to</h3></li>
+            <?php foreach ($qs as $to): $needsEdit = $to === STATUS_SCHEDULED; ?><li><button type="button" class="dropdown-item js-quick-status" data-id="<?= (int)$r['id'] ?>" data-to="<?= e($to) ?>"<?= $needsEdit ? ' data-edit="1"' : '' ?>><span class="dot st-<?= status_slug($to) ?>" aria-hidden="true"></span><?= e($to) ?><?= $needsEdit ? '<span class="hint">Pick a date…</span>' : '' ?></button></li><?php endforeach; ?>
+          </ul></div>
+        <?php else: ?><?= badge($r['status']) ?><?php endif; ?><?php if (!empty($r['interview_at'])): ?><small class="iv-when" title="Interview date and time"><i class="bi bi-calendar-event" aria-hidden="true"></i> <?= e(fmt_datetime($r['interview_at'])) ?></small><?php endif; ?></td>
+      <td class="d-none d-lg-table-cell num small text-body-secondary"><?= e(fmt_date($r['created_at'])) ?></td>
       <td class="text-end text-nowrap row-actions">
         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#appModal" data-json="<?= e(json_encode($r)) ?>" aria-label="Edit <?= e($r['applicant_name']) ?>"><i class="bi bi-pencil" aria-hidden="true"></i><span class="d-none d-xl-inline"> Edit</span></button>
         <div class="dropdown d-inline-block">
@@ -375,12 +383,17 @@ $api = url('api/applications.php');
     <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i> Save application</button></div>
   </form></div></div>
 
-<div class="modal fade" id="detailModal" tabindex="-1" aria-labelledby="detailTitle" aria-hidden="true" data-notes-api="<?= url('api/notes.php') ?>" data-docs-api="<?= url('api/documents.php') ?>"<?= can('secrets.view') ? ' data-secret-api="' . e(url('api/secret-key.php')) . '"' : '' ?> data-csrf="<?= csrf() ?>"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+<div class="modal fade dp-drawer" id="detailModal" tabindex="-1" aria-labelledby="detailTitle" aria-hidden="true" data-notes-api="<?= url('api/notes.php') ?>" data-docs-api="<?= url('api/documents.php') ?>"<?= can('secrets.view') ? ' data-secret-api="' . e(url('api/secret-key.php')) . '"' : '' ?> data-csrf="<?= csrf() ?>"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
   <div class="modal-content dp">
     <div class="modal-header dp-hero">
       <div class="dp-who"><span class="av dp-av" id="dAv" aria-hidden="true"></span>
         <div class="min-w-0"><span class="eyebrow">Applicant details</span><h2 class="modal-title h4 text-truncate" id="detailTitle"></h2><div class="dp-sub text-truncate" id="dSub"></div></div></div>
-      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      <div class="dp-nav">
+        <button type="button" class="dp-nav-btn" id="dPrev" aria-label="Previous applicant" title="Previous applicant (↑)"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
+        <span class="dp-pos" id="dPos" aria-live="polite"></span>
+        <button type="button" class="dp-nav-btn" id="dNext" aria-label="Next applicant" title="Next applicant (↓)"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
     </div>
     <div class="modal-body">
       <div class="dp-badges" id="dBadges"></div>

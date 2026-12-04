@@ -31,7 +31,7 @@ if (!function_exists('notif_when')) {
         if ($s < 3600) { $m = intdiv($s, 60); return $m . ($m === 1 ? ' minute ago' : ' minutes ago'); }
         if ($s < 86400) { $h = intdiv($s, 3600); return $h . ($h === 1 ? ' hour ago' : ' hours ago'); }
         if ($s < 604800) { $d = intdiv($s, 86400); return $d . ($d === 1 ? ' day ago' : ' days ago'); }
-        return date('j M Y', $t);
+        return fmt_date($t);
     }
 }
 
@@ -85,6 +85,34 @@ if ($user) {
 // (and their bell and account menu). The full staff menu did not fit the careers page's narrower layout.
 $staffOnPublic = $user && ($bodyClass ?? '') === 'careers-page';
 if ($staffOnPublic) $nav = [];
+
+// Staff pages use a sidebar instead of a menu across the top. The links are grouped by what they are for.
+$staffSide = $user && !$staffOnPublic;
+$sideGroups = [];
+if ($staffSide) {
+    $groupOf = ['pages/dashboard.php' => 'Overview', 'pages/analytics.php' => 'Overview',
+                'pages/applications.php' => 'Recruiting', 'pages/calendar.php' => 'Recruiting', 'pages/jobs.php' => 'Recruiting',
+                'pages/users.php' => 'Administration', 'pages/audit-logs.php' => 'Administration'];
+    foreach (['Overview', 'Recruiting', 'Administration'] as $g) $sideGroups[$g] = [];
+    foreach ($nav as $f => $item) $sideGroups[$groupOf[$f] ?? 'Recruiting'][$f] = $item;
+    if (can('recycle.view')) $sideGroups['Administration']['pages/recycle-bin.php'] = ['Archive', 'archive'];
+    $sideGroups = array_filter($sideGroups);
+
+    // Small counts beside the links: applications waiting for a first look, and interviews today.
+    // (tbl_ready() lives in services/tracking.php, which not every page loads.)
+    require_once __DIR__ . '/../services/tracking.php';
+    $sideCounts = [];
+    try {
+        $sideCounts['pages/applications.php'] = (int)db()->query("SELECT COUNT(*) FROM dbo.apptrack_applications WHERE [status] = 'Pending'" . rb_and('application'))->fetchColumn();
+        if (isset($nav['pages/calendar.php']) && tbl_ready('apptrack_interviews'))
+            $sideCounts['pages/calendar.php'] = (int)db()->query("SELECT COUNT(*) FROM dbo.apptrack_interviews WHERE [status] = 'scheduled' AND CAST(scheduled_at AS date) = CAST(GETDATE() AS date)")->fetchColumn();
+    } catch (Throwable $e) { $sideCounts = []; }
+    $sideHint = ['pages/applications.php' => 'pending', 'pages/calendar.php' => 'today'];
+
+    // Where this page sits, for the top bar ("Recruiting / Applications").
+    $crumbGroup = ''; $crumbHref = '';
+    foreach ($sideGroups as $g => $links) foreach ($links as $f => $item) if ($page === basename($f)) { $crumbGroup = $g; $crumbHref = url(array_key_first($links)); }
+}
 ?>
 
 <!DOCTYPE html>
@@ -166,6 +194,7 @@ font-size:<?= e($prefs['size']) ?>%"
     );
 
     d.classList.add('js');
+    try { if (localStorage.getItem('apptrack.sideMini') === '1') d.classList.add('side-mini'); } catch (e) {}
 
     // After the first page of a visit, skip the slide-in animations so changing pages does not look like a full refresh.
     try { if (sessionStorage.getItem('apptrack.seen')) d.classList.add('seen'); sessionStorage.setItem('apptrack.seen', '1'); } catch (e) {}
@@ -176,7 +205,7 @@ font-size:<?= e($prefs['size']) ?>%"
 </head>
 
 <body
-    class="<?= e(($bodyClass ?? '') ?: ($user ? 'admin-page' : '')) ?>"
+    class="<?= e(trim((($bodyClass ?? '') ?: ($user ? 'admin-page' : '')) . ($staffSide ? ' has-side' : ''))) ?>"
     data-base="<?= e(BASE_URL) ?>"
     data-csrf="<?= $user ? csrf() : '' ?>"
     <?= $user ? 'data-auth="1"' : '' ?>
@@ -187,14 +216,58 @@ font-size:<?= e($prefs['size']) ?>%"
 </a>
 
 
+<?php if ($staffSide): ?>
+<!-- SIDEBAR (staff pages). On phones and small tablets it slides in from the left (menu button in the top bar). -->
+<aside class="app-side offcanvas offcanvas-start" id="sideNav" tabindex="-1" aria-labelledby="sideNavTitle">
+
+    <div class="side-head">
+        <a class="side-brand" href="<?= url('pages/dashboard.php') ?>" id="sideNavTitle">
+            <img src="<?= url('assets/img/logo.jpg') ?>" alt="" width="36" height="36">
+            <span class="side-label"><?= APP_NAME ?></span>
+        </a>
+        <button type="button" class="btn-close side-close" data-bs-dismiss="offcanvas" data-bs-target="#sideNav" aria-label="Close menu"></button>
+    </div>
+
+    <nav class="side-body" aria-label="Main">
+        <?php foreach ($sideGroups as $g => $links): ?>
+        <p class="side-group"><span class="side-label"><?= e($g) ?></span></p>
+        <ul class="side-nav">
+            <?php foreach ($links as $f => [$l, $ic]): $cur = $page === basename($f); ?>
+            <li>
+                <a class="side-link<?= $cur ? ' active' : '' ?>" href="<?= url($f) ?>"<?= $cur ? ' aria-current="page"' : '' ?> title="<?= e($l) ?>">
+                    <i class="bi bi-<?= $ic ?>" aria-hidden="true"></i>
+                    <span class="side-label"><?= e($l) ?></span>
+                    <?php if (!empty($sideCounts[$f])): ?><span class="side-count" title="<?= (int)$sideCounts[$f] ?> <?= e($sideHint[$f] ?? '') ?>"><?= $sideCounts[$f] > 99 ? '99+' : (int)$sideCounts[$f] ?><span class="visually-hidden"> <?= e($sideHint[$f] ?? '') ?></span></span><?php endif; ?>
+                </a>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+        <?php endforeach; ?>
+    </nav>
+
+    <div class="side-foot">
+        <a class="side-link<?= $page === 'guide.php' ? ' active' : '' ?>" href="<?= url('pages/guide.php') ?>" title="User guide"<?= $page === 'guide.php' ? ' aria-current="page"' : '' ?>>
+            <i class="bi bi-question-circle" aria-hidden="true"></i><span class="side-label">User guide</span>
+        </a>
+        <a class="side-link" href="<?= url('index.php') ?>" title="View careers page">
+            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="side-label">View careers page</span>
+        </a>
+        <button type="button" class="side-link side-mini-btn" id="sideMiniBtn" aria-pressed="false" title="Collapse menu">
+            <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i><span class="side-label">Collapse menu</span>
+        </button>
+    </div>
+
+</aside>
+<?php endif; ?>
+
 <!-- MAIN NAVIGATION -->
 
-<nav class="navbar navbar-expand-lg app-nav sticky-top" aria-label="Main">
+<<?= $staffSide ? 'header' : 'nav' ?> class="navbar navbar-expand-lg app-nav sticky-top<?= $staffSide ? ' app-top' : '' ?>"<?= $staffSide ? '' : ' aria-label="Main"' ?>>
 
     <div class="container-xl">
 
         <a
-            class="navbar-brand brand-title d-flex align-items-center gap-2"
+            class="navbar-brand brand-title d-flex align-items-center gap-2<?= $staffSide ? ' d-lg-none' : '' ?>"
             href="<?= $user && !$staffOnPublic ? url('pages/dashboard.php') : url('index.php') ?>">
 
             <img
@@ -203,9 +276,19 @@ font-size:<?= e($prefs['size']) ?>%"
                 width="34"
                 height="34">
 
-            <?= APP_NAME ?>
+            <span class="brand-text"><?= APP_NAME ?></span>
 
         </a>
+
+        <?php if ($staffSide): ?>
+        <button type="button" class="side-toggle d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#sideNav" aria-controls="sideNav" aria-label="Open menu">
+            <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
+        <nav class="top-crumb d-none d-lg-flex" aria-label="You are here">
+            <?php if ($crumbGroup !== ''): ?><a class="top-crumb-group" href="<?= e($crumbHref) ?>"><?= e($crumbGroup) ?></a><i class="bi bi-chevron-right" aria-hidden="true"></i><?php endif; ?>
+            <span class="top-crumb-page" aria-current="page"><?= e($title ?? APP_NAME) ?></span>
+        </nav>
+        <?php endif; ?>
 
 
         <div class="d-flex align-items-center gap-2 ms-auto order-lg-2">
@@ -408,6 +491,7 @@ font-size:<?= e($prefs['size']) ?>%"
             <?php endif; ?>
 
 
+            <?php if (!$staffSide): ?>
             <button
                 class="navbar-toggler"
                 data-bs-toggle="collapse"
@@ -418,10 +502,12 @@ font-size:<?= e($prefs['size']) ?>%"
                 <span class="navbar-toggler-icon"></span>
 
             </button>
+            <?php endif; ?>
 
         </div>
 
 
+        <?php if (!$staffSide): ?>
         <div
             class="collapse navbar-collapse order-lg-1"
             id="nav">
@@ -500,9 +586,11 @@ font-size:<?= e($prefs['size']) ?>%"
 
         </div>
 
+        <?php endif; ?>
+
     </div>
 
-</nav>
+</<?= $staffSide ? 'header' : 'nav' ?>>
 
 
 <!-- USER CUSTOMIZATION PANEL -->
@@ -696,15 +784,19 @@ font-size:<?= e($prefs['size']) ?>%"
     tabindex="-1"
     class="<?= !empty($fullWidth) ? '' : 'container-xl py-4' ?>">
 
-    <?php if (!empty($_SESSION['flash'])):
+    <?php if (!empty($_SESSION['flash']) && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch'):   // a list refreshing in the background never uses up the message
         [$ft, $fm] = $_SESSION['flash'];
         unset($_SESSION['flash']);
+        // Just archived something: offer Undo in this message (once, for up to a minute).
+        $undoNow = $user && !empty($_SESSION['undo_archive']) && empty($_SESSION['undo_archive']['shown']) && time() - (int)$_SESSION['undo_archive']['at'] < 60;
+        if ($undoNow) $_SESSION['undo_archive']['shown'] = true;
     ?>
         <?php if ($user): // signed in: the result of an action shows as a message in the corner ?>
             <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false">
-                <div class="app-toast is-<?= e($ft) ?> flash-in" role="<?= in_array($ft, ['danger', 'warning'], true) ? 'alert' : 'status' ?>" data-auto="<?= in_array($ft, ['danger', 'warning'], true) ? '0' : '1' ?>">
+                <div class="app-toast is-<?= e($ft) ?> flash-in" role="<?= in_array($ft, ['danger', 'warning'], true) ? 'alert' : 'status' ?>" data-auto="<?= in_array($ft, ['danger', 'warning'], true) ? '0' : '1' ?>"<?= $undoNow ? ' data-ms="12000"' : '' ?>>
                     <i class="bi bi-<?= ['success' => 'check-circle-fill', 'danger' => 'exclamation-octagon-fill', 'warning' => 'exclamation-triangle-fill'][$ft] ?? 'info-circle-fill' ?>" aria-hidden="true"></i>
                     <span class="app-toast-text"><?= e($fm) ?></span>
+                    <?php if ($undoNow): ?><button type="button" class="app-toast-undo js-undo-archive" data-api="<?= e(url('api/applications.php')) ?>"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo</button><?php endif; ?>
                     <button type="button" class="btn-close" aria-label="Close message"></button>
                 </div>
             </div>

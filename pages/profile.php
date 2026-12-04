@@ -49,7 +49,7 @@ include __DIR__ . '/../components/header.php';
         <div><dt>Phone</dt><dd><?= $u['contact_number'] ? e($u['contact_number']) : '<span class="text-body-secondary">Not added</span>' ?></dd></div>
         <div><dt>Role</dt><dd><?= badge($u['role']) ?></dd></div>
         <div><dt>Status</dt><dd><?= badge($u['status']) ?></dd></div>
-        <div><dt>Member since</dt><dd><?= e(date('j F Y', strtotime($u['created_at']))) ?></dd></div>
+        <div><dt>Member since</dt><dd><?= e(fmt_date($u['created_at'])) ?></dd></div>
       </dl>
       <p class="detail-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Need to change your name or email? Ask an administrator.</p>
     </div>

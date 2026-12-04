@@ -164,7 +164,7 @@
   const wire = t => {
     t.querySelector('.btn-close')?.addEventListener('click', () => close(t));
     if (t.dataset.auto !== '1') return;
-    let left = 6000, started = Date.now(), timer = setTimeout(() => close(t), left);
+    let left = Number(t.dataset.ms) || 6000, started = Date.now(), timer = setTimeout(() => close(t), left);
     const pause = () => { clearTimeout(timer); left -= Date.now() - started; };
     const resume = () => { started = Date.now(); timer = setTimeout(() => close(t), Math.max(1500, left)); };
     t.addEventListener('mouseenter', pause); t.addEventListener('mouseleave', resume);
@@ -391,3 +391,44 @@
   tick();
   setTimeout(() => { tick(); setInterval(tick, 1000); }, 1000 - (Date.now() % 1000));   // tick on the second
 })();
+
+// ---------- Sidebar: collapse to icons (large screens), remembered on this computer ----------
+(() => {
+  const btn = document.getElementById('sideMiniBtn');
+  if (!btn) return;
+  const root = document.documentElement;
+  const label = btn.querySelector('.side-label');
+  const sync = () => {
+    const mini = root.classList.contains('side-mini');
+    btn.setAttribute('aria-pressed', String(mini));
+    btn.title = mini ? 'Expand menu' : 'Collapse menu';
+    label.textContent = mini ? 'Expand menu' : 'Collapse menu';
+  };
+  btn.addEventListener('click', () => {
+    root.classList.toggle('side-mini');
+    try { localStorage.setItem('apptrack.sideMini', root.classList.contains('side-mini') ? '1' : '0'); } catch (e) {}
+    sync();
+  });
+  sync();
+})();
+
+
+// ---------- Undo after archiving ----------
+// The message shown right after archiving has an Undo button; it puts those applications back.
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('.js-undo-archive');
+  if (!b) return;
+  b.disabled = true;
+  b.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Restoring…';
+  try {
+    const res = await fetch(b.dataset.api, { method: 'POST', credentials: 'same-origin',
+      body: new URLSearchParams({ csrf: document.body.dataset.csrf, action: 'undo_delete' }) });
+    if (res.status === 401) { location.href = (document.body.dataset.base || '') + '/auth/login.php'; return; }
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) { location.reload(); return; }   // the "restored" message shows after the reload
+    if (window.appToast) appToast(data.message || 'Could not undo. You can restore it from the Archive.', 'warning');
+  } catch (e) {
+    if (window.appToast) appToast('Could not reach the server. Check your connection and try again.', 'danger');
+  }
+  b.closest('.app-toast')?.querySelector('.btn-close')?.click();
+});
